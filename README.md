@@ -13,6 +13,15 @@ Note: the README template uses the word "app" to mean the "website" OR "mobile a
 
 2. How can we run your app? Let us know any packages that need to be installed, what folder to start in, and either what file to open or what command(s) to run.
 
+You need Node.js (^22.22.3, ^24.15.0, or 26+) and npm. From the repo root:
+
+```
+cd workout-buddy
+npm install
+npm start
+```
+
+Then open http://localhost:4200/. To build, run `npm run build`. To run the tests, run `npm test`.
 
 
 3. How long, in hours, did it take you to complete this assignment?
