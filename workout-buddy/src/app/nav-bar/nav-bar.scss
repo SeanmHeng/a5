@@ -1,0 +1,18 @@
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  list-style: none;
+}
+
+a {
+  display: inline-block;
+  padding: 0.5rem 0;
+}
+
+.active {
+  font-weight: bold;
+  text-decoration-thickness: 3px;
+}

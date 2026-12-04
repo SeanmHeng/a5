@@ -1,0 +1,11 @@
+<nav aria-label="Main">
+  <ul>
+    @for (link of links; track link.path) {
+      <li>
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{
+          link.label
+        }}</a>
+      </li>
+    }
+  </ul>
+</nav>
