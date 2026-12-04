@@ -1,0 +1,104 @@
+import { SetRecord } from './models';
+import { estimateOneRepMax, levelProgress, multiplier, payout, strengthRecord } from './rules';
+
+let nextId = 1;
+
+function set(missionId: number, weight: number, reps: number, loggedAt = nextId): SetRecord {
+  return { id: nextId++, missionId, exerciseId: 1, weight, reps, unit: 'lb', loggedAt };
+}
+
+describe('multiplier and payout', () => {
+  it('adds a tenth per streak step and caps at 2', () => {
+    expect([0, 1, 3, 9, 10, 25].map(multiplier)).toEqual([1, 1.1, 1.3, 1.9, 2, 2]);
+  });
+
+  it('pays the PRD examples', () => {
+    expect(payout(1)).toEqual({ xp: 55, gold: 10, multiplier: 1.1 });
+    expect(payout(5)).toEqual({ xp: 75, gold: 10, multiplier: 1.5 });
+    expect(payout(10)).toEqual({ xp: 100, gold: 10, multiplier: 2 });
+    expect(payout(11)).toEqual({ xp: 100, gold: 10, multiplier: 2 });
+  });
+});
+
+describe('levelProgress', () => {
+  it('starts a new buddy at level 1', () => {
+    expect(levelProgress(0)).toEqual({ level: 1, progress: 0 });
+  });
+
+  it('adds a level every 100 XP', () => {
+    expect(levelProgress(99)).toEqual({ level: 1, progress: 99 });
+    expect(levelProgress(100)).toEqual({ level: 2, progress: 0 });
+    expect(levelProgress(115)).toEqual({ level: 2, progress: 15 });
+  });
+});
+
+describe('estimateOneRepMax', () => {
+  it('uses Epley for 2 to 10 reps', () => {
+    expect(estimateOneRepMax(75, 6)).toBe(90);
+    expect(estimateOneRepMax(60, 2)).toBe(64);
+    expect(estimateOneRepMax(60, 10)).toBe(80);
+  });
+
+  it('scores a single at its actual load', () => {
+    expect(estimateOneRepMax(100, 1)).toBe(100);
+  });
+
+  it('does not score unloaded or higher-rep sets', () => {
+    expect(estimateOneRepMax(0, 5)).toBeNull();
+    expect(estimateOneRepMax(0, 1)).toBeNull();
+    expect(estimateOneRepMax(50, 11)).toBeNull();
+  });
+});
+
+describe('strengthRecord', () => {
+  it('has no record without a scorable set', () => {
+    expect(strengthRecord([])).toBeNull();
+    expect(strengthRecord([set(1, 0, 8), set(1, 40, 15)])).toBeNull();
+  });
+
+  it('takes the best set of the first session as the baseline', () => {
+    const best = set(1, 75, 6);
+    const record = strengthRecord([set(1, 65, 6), best, set(1, 70, 6)])!;
+    expect(record.baseline.set).toBe(best);
+    expect(record.best.set).toBe(best);
+    expect(record.gain).toBe(0);
+    expect(record.stamp).toBe('Baseline');
+  });
+
+  it('reports the PRD example as a PR of 96.0, up 6.0', () => {
+    const first = set(1, 75, 6);
+    const later = set(2, 80, 6);
+    const record = strengthRecord([first, later])!;
+    expect(record.baseline.estimate.toFixed(1)).toBe('90.0');
+    expect(record.best.estimate.toFixed(1)).toBe('96.0');
+    expect(record.gain.toFixed(1)).toBe('6.0');
+    expect(record.best.set).toBe(later);
+    expect(record.stamp).toBe('PR');
+  });
+
+  it('keeps the baseline when later sessions are weaker', () => {
+    const record = strengthRecord([set(1, 75, 6), set(2, 60, 6)])!;
+    expect(record.best.set.missionId).toBe(1);
+    expect(record.stamp).toBe('Baseline');
+  });
+
+  it('keeps the earliest source on a tie', () => {
+    // 75 × 6 and 90 for a single both estimate 90.
+    const first = set(1, 75, 6);
+    const record = strengthRecord([first, set(2, 90, 1)])!;
+    expect(record.best.set).toBe(first);
+    expect(record.stamp).toBe('Baseline');
+  });
+
+  it('skips a first session that has nothing to score', () => {
+    const record = strengthRecord([set(1, 0, 8), set(2, 75, 6)])!;
+    expect(record.baseline.set.missionId).toBe(2);
+    expect(record.stamp).toBe('Baseline');
+  });
+
+  it('orders sessions by log time, not array order', () => {
+    const record = strengthRecord([set(2, 80, 6, 200), set(1, 75, 6, 100)])!;
+    expect(record.baseline.set.missionId).toBe(1);
+    expect(record.stamp).toBe('PR');
+  });
+});
