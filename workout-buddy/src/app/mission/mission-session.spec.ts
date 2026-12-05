@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { addDays, today } from '../data/dates';
 import { MemoryPlayerStore, setUpPlayer } from '../data/memory-player-store';
 import { Mission } from '../data/models';
 import { PlayerStore } from '../data/player-store';
@@ -44,7 +45,6 @@ describe('MissionSession', () => {
     store = new MemoryMissionStore();
     session = await open();
     expect(session.loaded()).toBe(false);
-    expect(session.noMission()).toBe(true);
     expect(session.todaysWorkout()?.name).toBe('Upper');
     expect(store.saved).toBeUndefined();
   });
@@ -303,6 +303,198 @@ describe('MissionSession', () => {
     await lift(6, 200);
     await session.finish();
     expect(session.award()?.breakdown).toEqual({ percent: 40, completionGold: 4, prBonus: 0 });
+  });
+
+  const lower = () => ({
+    id: 2,
+    name: 'Lower',
+    nameKey: 'lower',
+    exercises: [{ exerciseId: 2, sets: 1, restSeconds: 120 }],
+  });
+
+  /** Finishes today's mission early, with one set. */
+  async function finishScheduled() {
+    await lift();
+    await session.finish();
+  }
+
+  it('pays an extra workout flat, whatever the streak, and leaves the streak alone', async () => {
+    await finishScheduled();
+    await session.startWorkout(lower());
+    expect(session.extra()).toBe(true);
+    expect(session.mission().scheduledDate).toBeUndefined();
+    await lift();
+    await session.finish();
+    expect(session.award()).toEqual({
+      xp: 25,
+      gold: 5,
+      breakdown: { completionGold: 5, prBonus: 0 },
+    });
+    await session.load();
+    expect(session.streak()).toBe(1);
+    expect(session.completedToday().length).toBe(2);
+  });
+
+  it('keeps the scheduled mission when an activity is done first', async () => {
+    store = new MemoryMissionStore();
+    session = await open();
+    await session.startActivity('Swimming');
+    expect(session.activity()).toEqual({ minutes: null, distance: null, distanceUnit: 'mi' });
+    await session.enterActivity({ minutes: 30, distance: null, distanceUnit: 'mi' });
+    await session.finish();
+    expect(session.award()).toMatchObject({ xp: 25, gold: 5 });
+    await session.start();
+    expect(session.mission()).toMatchObject({ status: 'active', workout: { name: 'Upper' } });
+    await finishScheduled();
+    expect(session.award()?.xp).toBe(55);
+  });
+
+  it('allows one active mission', async () => {
+    await session.startActivity('Running');
+    expect(session.mission().workout.name).toBe('Upper');
+    expect(store.earlier).toEqual([]);
+  });
+
+  it.each([null, 0, 2.5])('does not finish an activity lasting %s minutes', async (minutes) => {
+    store = new MemoryMissionStore();
+    session = await open();
+    await session.startActivity('Walking');
+    await session.enterActivity({ minutes, distance: null, distanceUnit: 'km' });
+    await session.finish();
+    expect(session.mission().status).toBe('active');
+  });
+
+  it('discards an extra mission left with nothing logged', async () => {
+    store = new MemoryMissionStore();
+    session = await open();
+    await session.startActivity('Cycling');
+    await session.abandon();
+    expect(session.loaded()).toBe(false);
+    expect(await store.history()).toEqual([]);
+  });
+
+  it('reopens a mission started yesterday and finished today', async () => {
+    await lift();
+    await session.finish(Date.now());
+    const yesterday = addDays(today(), -1);
+    store.saved!.mission = {
+      ...store.saved!.mission,
+      scheduledDate: yesterday,
+      dueDate: yesterday,
+    };
+    session = await open();
+    expect(session.mission().status).toBe('completed');
+    expect(session.completedToday().length).toBe(1);
+  });
+
+  it('saves nothing when reading before a start fails', async () => {
+    store = new MemoryMissionStore();
+    session = await open();
+    store.history = () => Promise.reject(new Error('Read failed'));
+    await expect(session.start()).rejects.toThrow();
+    expect(store.saved).toBeUndefined();
+  });
+
+  it('swaps today for another preset until the mission starts', async () => {
+    store = new MemoryMissionStore();
+    session = await open();
+    await session.chooseWorkout(lower());
+    expect(session.scheduledMission()).toMatchObject({ status: 'pending', scheduledDate: today() });
+    await session.start();
+    expect(session.mission().workout.exercises).toEqual(lower().exercises);
+    await session.chooseWorkout({ ...lower(), name: 'Other' });
+    expect(store.saved!.mission.workout.name).toBe('Lower');
+    expect(players.player!.plan!.week.every((d) => d!.name === 'Upper')).toBe(true);
+  });
+
+  it('moves a running rest with its time, for this mission only', async () => {
+    await lift(8, 75, 0);
+    await session.adjustRest(15, 1000);
+    expect(session.mission().restEndsAt).toBe(REST_MS + 15_000);
+    expect(session.rest()).toEqual({ name: 'Bench press', seconds: 195 });
+    session = await open(2000);
+    expect(session.rest().seconds).toBe(195);
+    expect(players.player!.plan!.week[0]!.exercises[0].restSeconds).toBe(180);
+  });
+
+  it('adjusts the exercise just logged during a rest, even after moving on', async () => {
+    for (let i = 0; i < 3; i++) await lift(8, 75, 0);
+    expect(session.exerciseName()).toBe('Barbell row');
+    await session.adjustRest(-15, 0);
+    expect(session.mission().workout.exercises.map((e) => e.restSeconds)).toEqual([165, 60]);
+  });
+
+  it('returns to ready when the deadline moves into the past', async () => {
+    await lift(8, 75, 0);
+    await session.adjustRest(-15, REST_MS - 5000);
+    expect(session.phase()).toBe('ready');
+    expect(session.mission().restEndsAt).toBeUndefined();
+  });
+
+  it('does not revive an expired rest', async () => {
+    await lift(8, 75, 0);
+    await session.adjustRest(15, REST_MS + 1);
+    expect(session.phase()).toBe('ready');
+  });
+
+  it('keeps the rest between 15 and 600 seconds', async () => {
+    for (let i = 0; i < 40; i++) await session.adjustRest(15);
+    expect(session.rest().seconds).toBe(600);
+    for (let i = 0; i < 50; i++) await session.adjustRest(-15);
+    expect(session.rest().seconds).toBe(15);
+  });
+
+  describe('vibration', () => {
+    let vibrate: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      vibrate = vi.fn();
+      Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    });
+
+    afterEach(() => {
+      delete (navigator as { vibrate?: unknown }).vibrate;
+      vi.restoreAllMocks();
+    });
+
+    it('buzzes once when a countdown reaches zero', async () => {
+      await lift(8, 75, 0);
+      session.tick(REST_MS - 1);
+      session.tick(REST_MS + 100);
+      // A save can show the stored, already expired rest again.
+      await session.switchExercise(1);
+      session.tick(REST_MS + 200);
+      expect(vibrate.mock.calls).toEqual([[400]]);
+    });
+
+    it('stays quiet when a rest ends early or had already expired', async () => {
+      await lift(8, 75, 0);
+      await session.startSet();
+      await session.logSet(8, 75, 0);
+      session = await open(REST_MS + 100);
+      session.tick(REST_MS + 200);
+      await lift(8, 75, 0);
+      session.tick(REST_MS + 60_000);
+      expect(vibrate).not.toHaveBeenCalled();
+    });
+
+    it('stays quiet when turned off or off screen', async () => {
+      await session.setVibration(false);
+      await lift(8, 75, 0);
+      session.tick(REST_MS);
+      await session.setVibration(true);
+      vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      await lift(8, 75, 1000);
+      session.tick(REST_MS + 1000);
+      expect(vibrate).not.toHaveBeenCalled();
+    });
+
+    it('does not mind a browser that cannot vibrate', async () => {
+      Object.defineProperty(navigator, 'vibrate', { value: undefined, configurable: true });
+      await lift(8, 75, 0);
+      expect(() => session.tick(REST_MS)).not.toThrow();
+    });
   });
 
   it('leaves an older fixed payout as it was', async () => {

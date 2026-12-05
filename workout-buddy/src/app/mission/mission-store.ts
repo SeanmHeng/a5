@@ -1,29 +1,72 @@
 import { Injectable } from '@angular/core';
 import { db } from '../data/db';
-import { BuddyId, LocalDate, Mission, Workout } from '../data/models';
-import { activate, Change, newMission, SavedSession } from './mission-machine';
+import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import {
+  activate,
+  Change,
+  extraMission,
+  missionToShow,
+  pendingMission,
+  SavedSession,
+} from './mission-machine';
 
-/** Saves the live mission in IndexedDB. Each method is one transaction. */
+/** Saves missions in IndexedDB. Each method is one transaction, and only one mission is active. */
 @Injectable({ providedIn: 'root' })
 export class MissionStore {
-  /**
-   * Resumes the active mission, since only one can be active, or opens the started or finished one
-   * stored for `date`. Only with `start` does a pending or new mission for `date` begin. Returns
-   * `null` when there is nothing to show, as before starting or on a rest day.
-   */
-  open(
-    date: LocalDate,
-    start?: { buddyId: BuddyId; planned: Workout | null },
-  ): Promise<SavedSession | null> {
-    return db.transaction('rw', db.missions, db.sets, async () => {
-      const active = await db.missions.where('status').equals('active').first();
-      if (active) return this.read(active.id);
+  /** Opens a started or finished mission without changing anything. See `missionToShow`. */
+  show(date: LocalDate, id?: number): Promise<SavedSession | null> {
+    return db.transaction('r', db.missions, db.sets, async () => {
+      const mission = missionToShow(await db.missions.toArray(), date, id);
+      return mission ? this.read(mission.id) : null;
+    });
+  }
 
-      const dated = await db.missions.where('scheduledDate').equals(date).first();
-      if (dated && start) await db.missions.put(activate(dated, start.buddyId));
-      if (dated && (start || dated.status !== 'pending')) return this.read(dated.id);
-      if (dated || !start?.planned) return null;
-      return this.read(await db.missions.add(newMission(date, start.planned, start.buddyId)));
+  /**
+   * Starts the scheduled mission for `date`, or opens it if already finished. An active mission is
+   * resumed instead. Returns `null` when nothing is scheduled.
+   */
+  start(date: LocalDate, buddyId: BuddyId, planned: Workout | null): Promise<SavedSession | null> {
+    return db.transaction('rw', db.missions, db.sets, async () => {
+      const active = await this.activeId();
+      if (active) return this.read(active);
+
+      const dated = await this.scheduledFor(date);
+      if (dated) {
+        await db.missions.put(activate(dated, buddyId));
+        return this.read(dated.id);
+      }
+      if (!planned) return null;
+      return this.read(await db.missions.add(activate(pendingMission(date, planned), buddyId)));
+    });
+  }
+
+  /** Starts an extra workout or activity, or resumes the active mission. */
+  startExtra(
+    date: LocalDate,
+    buddyId: BuddyId,
+    workout: Workout,
+    activity?: Activity,
+  ): Promise<SavedSession> {
+    return db.transaction('rw', db.missions, db.sets, async () =>
+      this.read(
+        (await this.activeId()) ??
+          (await db.missions.add(extraMission(date, workout, buddyId, activity))),
+      ),
+    );
+  }
+
+  /** Swaps the workout of `date`'s scheduled mission, unless it has started. Returns the mission. */
+  choose(date: LocalDate, workout: Workout): Promise<Mission> {
+    return db.transaction('rw', db.missions, async () => {
+      const dated = await this.scheduledFor(date);
+      if (!dated) {
+        const mission = pendingMission(date, workout);
+        return { ...mission, id: await db.missions.add(mission) };
+      }
+      if (dated.status !== 'pending') return dated;
+      const mission = { ...dated, workout };
+      await db.missions.put(mission);
+      return mission;
     });
   }
 
@@ -44,10 +87,22 @@ export class MissionStore {
       const saved = await this.read(missionId);
       const change = apply(saved, await db.missions.toArray());
       if (!change) return saved;
+      if (change.discard) {
+        await db.missions.delete(missionId);
+        return { ...saved, mission: change.mission };
+      }
       if (change.newSet) await db.sets.add(change.newSet);
       await db.missions.put(change.mission);
       return this.read(missionId);
     });
+  }
+
+  private async activeId(): Promise<number | undefined> {
+    return (await db.missions.where('status').equals('active').first())?.id;
+  }
+
+  private scheduledFor(date: LocalDate): Promise<Mission | undefined> {
+    return db.missions.where('scheduledDate').equals(date).first();
   }
 
   private async read(missionId: number): Promise<SavedSession> {

@@ -1,1 +1,40 @@
 /* You can add global styles to this file, and also import other style files */
+
+/* The turning page needs to be opaque. */
+html {
+  background: #fff;
+}
+
+/* The embark page turn: Today lifts away from its left edge to reveal Mission. */
+::view-transition-old(root) {
+  z-index: 1;
+  transform-origin: left center;
+  background: #fff;
+  mix-blend-mode: normal;
+  box-shadow: 0.5rem 0 1rem #0006;
+  animation: page-turn 600ms ease-in forwards;
+}
+
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+
+.embarking .scene app-buddy-portrait {
+  animation: step-in 600ms ease-out;
+}
+
+@keyframes page-turn {
+  to {
+    transform: perspective(70rem) rotateY(-90deg);
+    /* Held opaque, so the two pages never show through each other. */
+    opacity: 1;
+  }
+}
+
+@keyframes step-in {
+  from {
+    transform: translateX(-60%);
+    opacity: 0;
+  }
+}

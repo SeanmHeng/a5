@@ -1,5 +1,15 @@
-import { BuddyId, GoldBreakdown, LocalDate, Mission, SetRecord, Workout } from '../data/models';
-import { earnsPr, missionGold, payout, streak } from '../data/rules';
+import { toLocalDate } from '../data/dates';
+import {
+  Activity,
+  BuddyId,
+  GoldBreakdown,
+  LocalDate,
+  Mission,
+  SetRecord,
+  Workout,
+} from '../data/models';
+import { MAX_REST_SECONDS, MIN_REST_SECONDS } from '../data/plan';
+import { earnsPr, extraGold, extraPayout, missionGold, payout, streak } from '../data/rules';
 
 // Pure rules for a live mission. Each change returns `null` when it doesn't apply.
 
@@ -14,6 +24,42 @@ export interface SavedSession {
 export interface Change {
   mission: Mission;
   newSet?: Omit<SetRecord, 'id'>;
+  /** Delete the mission rather than keep it. */
+  discard?: boolean;
+}
+
+export function isExtra(mission: Mission): boolean {
+  return mission.scheduledDate === undefined;
+}
+
+/** Counts toward `date`, or was finished on it after starting the day before. */
+export function completedOn({ status, dueDate, completedAt }: Mission, date: LocalDate): boolean {
+  if (status !== 'completed') return false;
+  return dueDate === date || (!!completedAt && toLocalDate(new Date(completedAt)) === date);
+}
+
+/** The mission asked for by `id`, else the active one, else the last one finished on `date`. */
+export function missionToShow(
+  missions: Mission[],
+  date: LocalDate,
+  id?: number,
+): Mission | undefined {
+  return (
+    missions.find((m) => m.id === id && (m.status === 'active' || m.status === 'completed')) ??
+    missions.find((m) => m.status === 'active') ??
+    missions
+      .filter((m) => completedOn(m, date))
+      .sort((a, b) => (a.completedAt ?? 0) - (b.completedAt ?? 0))
+      .at(-1)
+  );
+}
+
+export function validDuration(minutes: number | null): boolean {
+  return Number.isInteger(minutes) && minutes! > 0;
+}
+
+function validActivity({ minutes, distance }: Activity): boolean {
+  return validDuration(minutes) && (distance === null || distance >= 0);
 }
 
 export function plannedExercise({ mission }: SavedSession) {
@@ -62,7 +108,9 @@ export function goldFor(session: SavedSession): GoldBreakdown {
       sets.filter((s) => s.exerciseId === id),
     ),
   );
-  return missionGold(countedSets(session), totalPlannedSets(mission), prs.length);
+  return isExtra(mission)
+    ? extraGold(prs.length)
+    : missionGold(countedSets(session), totalPlannedSets(mission), prs.length);
 }
 
 /** The first exercise short of its planned sets after the current one, wrapping to the top. */
@@ -76,17 +124,24 @@ function nextUnfinished(session: SavedSession): number | undefined {
 /** Starts a pending mission from the top. Any other mission is returned as it is. */
 export function activate<T extends Omit<Mission, 'id'>>(mission: T, buddyId: BuddyId): T {
   if (mission.status !== 'pending') return mission;
-  return { ...mission, status: 'active', buddyId, phase: 'ready', exerciseIndex: 0 };
+  // An activity has no sets, so no phase or current exercise.
+  const lifting = mission.activity ? {} : { phase: 'ready' as const, exerciseIndex: 0 };
+  return { ...mission, status: 'active', buddyId, ...lifting };
 }
 
-/** A started mission for the workout planned on `date`. */
-export function newMission(date: LocalDate, workout: Workout, buddyId: BuddyId) {
-  const pending: Omit<Mission, 'id'> = {
-    scheduledDate: date,
-    dueDate: date,
-    workout,
-    status: 'pending',
-  };
+/** The not-yet-started mission for the workout scheduled on `date`. */
+export function pendingMission(date: LocalDate, workout: Workout): Omit<Mission, 'id'> {
+  return { scheduledDate: date, dueDate: date, workout, status: 'pending' };
+}
+
+/** A started extra mission: a workout, or with `activity` an activity. It counts toward `date`. */
+export function extraMission(
+  date: LocalDate,
+  workout: Workout,
+  buddyId: BuddyId,
+  activity?: Activity,
+) {
+  const pending: Omit<Mission, 'id'> = { dueDate: date, workout, status: 'pending', activity };
   return activate(pending, buddyId);
 }
 
@@ -134,6 +189,43 @@ export function logSet(
   };
 }
 
+/** The exercise whose rest the −15 s and +15 s buttons change: during a rest, the one just logged. */
+export function restTarget({ mission, sets }: SavedSession): number {
+  if (mission.phase !== 'resting') return mission.exerciseIndex!;
+  const { exerciseId } = sets.at(-1)!;
+  return mission.workout.exercises.findIndex((e) => e.exerciseId === exerciseId);
+}
+
+/** Changes one exercise's rest for this mission only, moving a running deadline with it. */
+export function adjustRest(session: SavedSession, seconds: number, now: number): Change | null {
+  const current = { ...session, ...endExpiredRest(session, now) };
+  const { mission } = current;
+  if (mission.status !== 'active' || mission.activity || allSetsLogged(current)) return null;
+
+  const target = restTarget(current);
+  const before = mission.workout.exercises[target].restSeconds;
+  const restSeconds = Math.min(MAX_REST_SECONDS, Math.max(MIN_REST_SECONDS, before + seconds));
+  if (restSeconds === before) return null;
+  const exercises = mission.workout.exercises.map((e, i) =>
+    i === target ? { ...e, restSeconds } : e,
+  );
+  const changed = { ...mission, workout: { ...mission.workout, exercises } };
+  if (changed.phase !== 'resting') return { mission: changed };
+  const restEndsAt = changed.restEndsAt! + (restSeconds - before) * 1000;
+  return {
+    mission:
+      now < restEndsAt
+        ? { ...changed, restEndsAt }
+        : { ...changed, phase: 'ready', restEndsAt: undefined },
+  };
+}
+
+/** Saves what has been entered on an activity so far, valid or not. */
+export function enterActivity({ mission }: SavedSession, activity: Activity): Change | null {
+  if (mission.status !== 'active' || !mission.activity) return null;
+  return { mission: { ...mission, activity } };
+}
+
 /** Returns to Ready once the rest deadline has passed. */
 export function endExpiredRest({ mission }: SavedSession, now: number): Change | null {
   if (mission.phase !== 'resting' || now < mission.restEndsAt!) return null;
@@ -146,7 +238,8 @@ export function endExpiredRest({ mission }: SavedSession, now: number): Change |
  */
 export function finish(session: SavedSession, history: Mission[], now: number): Change | null {
   const { mission, sets } = session;
-  if (mission.status !== 'active' || sets.length === 0) return null;
+  if (mission.status !== 'active') return null;
+  if (mission.activity ? !validActivity(mission.activity) : sets.length === 0) return null;
   const earlier = history.filter((m) => m.id !== mission.id && m.dueDate <= mission.dueDate);
   return {
     mission: {
@@ -155,15 +248,22 @@ export function finish(session: SavedSession, history: Mission[], now: number): 
       phase: undefined,
       restEndsAt: undefined,
       completedAt: now,
-      award: payout(streak(earlier) + 1, goldFor(session)),
+      award: isExtra(mission)
+        ? extraPayout(goldFor(session))
+        : payout(streak(earlier) + 1, goldFor(session)),
     },
   };
 }
 
-/** Leaves a mission with no logged sets. It grants nothing and goes back to pending. */
+/**
+ * Leaves a mission with no logged sets or activity duration. It grants nothing. A scheduled mission
+ * goes back to pending; an extra one is discarded.
+ */
 export function abandon({ mission, sets }: SavedSession): Change | null {
   if (mission.status !== 'active' || sets.length > 0) return null;
+  if (mission.activity && validDuration(mission.activity.minutes)) return null;
   return {
+    discard: isExtra(mission),
     mission: {
       ...mission,
       status: 'pending',

@@ -1,31 +1,62 @@
-import { BuddyId, LocalDate, Mission, Workout } from '../data/models';
-import { activate, Change, newMission, SavedSession } from './mission-machine';
+import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import {
+  activate,
+  Change,
+  extraMission,
+  missionToShow,
+  pendingMission,
+  SavedSession,
+} from './mission-machine';
 import { MissionStore } from './mission-store';
 
 /** Test stand-in for IndexedDB. Set `failing` to make saves reject. */
-export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'history' | 'change'> {
+export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore> {
+  /** The mission opened last, with its sets. */
   saved?: SavedSession;
-  /** Other stored missions. */
+  /** Other stored missions. Their sets aren't kept. */
   earlier: Mission[] = [];
   failing = false;
 
-  async open(
+  async show(date: LocalDate, id?: number): Promise<SavedSession | null> {
+    this.check();
+    const mission = missionToShow(this.all(), date, id);
+    return mission ? this.open(mission) : null;
+  }
+
+  async start(
     date: LocalDate,
-    start?: { buddyId: BuddyId; planned: Workout | null },
+    buddyId: BuddyId,
+    planned: Workout | null,
   ): Promise<SavedSession | null> {
     this.check();
-    if (start && this.saved) {
-      this.saved = { ...this.saved, mission: activate(this.saved.mission, start.buddyId) };
-    } else if (start?.planned) {
-      const mission = { ...newMission(date, start.planned, start.buddyId), id: 1 };
-      this.saved = { mission, sets: [], earlierSets: [] };
-    }
-    return this.saved?.mission.status === 'pending' ? null : (this.saved ?? null);
+    const active = this.active();
+    if (active) return this.open(active);
+    const dated = this.all().find((m) => m.scheduledDate === date);
+    if (dated) return this.open(activate(dated, buddyId));
+    return planned ? this.add(activate(pendingMission(date, planned), buddyId)) : null;
+  }
+
+  async startExtra(
+    date: LocalDate,
+    buddyId: BuddyId,
+    workout: Workout,
+    activity?: Activity,
+  ): Promise<SavedSession> {
+    this.check();
+    const active = this.active();
+    return active ? this.open(active) : this.add(extraMission(date, workout, buddyId, activity));
+  }
+
+  async choose(date: LocalDate, workout: Workout): Promise<Mission> {
+    this.check();
+    const dated = this.all().find((m) => m.scheduledDate === date);
+    if (!dated) return this.add(pendingMission(date, workout)).mission;
+    return dated.status === 'pending' ? this.open({ ...dated, workout }).mission : dated;
   }
 
   async history(): Promise<Mission[]> {
     this.check();
-    return this.saved ? [...this.earlier, this.saved.mission] : this.earlier;
+    return this.all();
   }
 
   async change(
@@ -34,13 +65,34 @@ export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'history'
   ): Promise<SavedSession> {
     this.check();
     const saved = this.saved!;
-    const change = apply(saved, [...this.earlier, saved.mission]);
-    if (change) {
-      const { mission, newSet } = change;
-      const sets = newSet ? [...saved.sets, { ...newSet, id: saved.sets.length + 1 }] : saved.sets;
-      this.saved = { ...saved, mission, sets };
+    const change = apply(saved, this.all());
+    if (!change) return saved;
+    const { mission, newSet, discard } = change;
+    if (discard) {
+      this.saved = undefined;
+      return { ...saved, mission };
     }
-    return this.saved!;
+    const sets = newSet ? [...saved.sets, { ...newSet, id: saved.sets.length + 1 }] : saved.sets;
+    return (this.saved = { ...saved, mission, sets });
+  }
+
+  private all(): Mission[] {
+    return this.saved ? [...this.earlier, this.saved.mission] : this.earlier;
+  }
+
+  private active(): Mission | undefined {
+    return this.all().find((m) => m.status === 'active');
+  }
+
+  private add(mission: Omit<Mission, 'id'>): SavedSession {
+    const id = Math.max(0, ...this.all().map((m) => m.id)) + 1;
+    return this.open({ ...mission, id });
+  }
+
+  private open(mission: Mission): SavedSession {
+    if (this.saved?.mission.id === mission.id) return (this.saved = { ...this.saved, mission });
+    this.earlier = this.all().filter((m) => m.id !== mission.id);
+    return (this.saved = { mission, sets: [], earlierSets: [] });
   }
 
   private check(): void {

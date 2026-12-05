@@ -22,6 +22,7 @@ export const routes: Routes = [
     children: [
       { path: 'today', component: TodayPage, title: 'Today | Workout Buddy' },
       { path: 'mission', component: MissionPage, title: 'Mission | Workout Buddy' },
+      { path: 'mission/:id', component: MissionPage, title: 'Mission | Workout Buddy' },
       { path: 'planner', component: PlannerPage, title: 'Planner | Workout Buddy' },
       { path: 'record', component: StrengthRecordPage, title: 'Strength Record | Workout Buddy' },
       { path: 'stats', component: GameStatsPage, title: 'Game Stats | Workout Buddy' },

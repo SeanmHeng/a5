@@ -18,6 +18,8 @@ export interface Profile {
   /** The day setup finished. Nothing is scheduled before it. */
   trackingStart: LocalDate;
   bodyWeight?: Measurement;
+  /** Rest-over vibration. Missing means on. */
+  vibration?: boolean;
 }
 
 export interface Exercise {
@@ -61,9 +63,18 @@ export interface PlanVersion {
 export type MissionStatus = 'pending' | 'active' | 'completed' | 'missed';
 export type MissionPhase = 'ready' | 'lifting' | 'resting';
 
+export type DistanceUnit = 'km' | 'mi';
+
+/** What is entered on an activity mission. */
+export interface Activity {
+  minutes: number | null;
+  distance: number | null;
+  distanceUnit: DistanceUnit;
+}
+
 export interface GoldBreakdown {
-  /** Planned sets logged, as a whole percentage. */
-  percent: number;
+  /** Planned sets logged, as a whole percentage. Missing on extra missions, which pay flat. */
+  percent?: number;
   completionGold: number;
   prBonus: number;
 }
@@ -72,7 +83,8 @@ export interface Award {
   xp: number;
   /** Completion gold plus PR bonus. */
   gold: number;
-  multiplier: number;
+  /** Missing on extra missions, which have none. */
+  multiplier?: number;
   /** Missing on missions completed while gold was a fixed amount. */
   breakdown?: GoldBreakdown;
 }
@@ -80,13 +92,18 @@ export interface Award {
 /** A dated workout. Stored only once it is opened, moved, started, or resolved. */
 export interface Mission {
   id: number;
-  /** The template day this mission came from. It never changes, so a moved mission leaves it free. */
-  scheduledDate: LocalDate;
+  /**
+   * The template day this mission came from. It never changes, so a moved mission leaves it free.
+   * Missing marks an extra mission: the unique index skips it, so a day can hold several.
+   */
+  scheduledDate?: LocalDate;
   /** The day the mission is due now. */
   dueDate: LocalDate;
   /** Copied from the template, so later plan edits don't change it. */
   workout: Workout;
   status: MissionStatus;
+  /** Present on an activity mission, whose workout has no exercises. */
+  activity?: Activity;
 
   /** Set when the mission starts. */
   buddyId?: BuddyId;

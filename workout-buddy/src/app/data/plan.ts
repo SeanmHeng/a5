@@ -35,7 +35,8 @@ export function nextWorkout(week: PlanVersion['week'], date: LocalDate) {
   return undefined;
 }
 
-function dayFor({ id, name, exercises }: Preset): PlanDay {
+/** A copy of a preset, so later edits to it leave the copy alone. */
+export function dayFor({ id, name, exercises }: Preset): PlanDay {
   return { presetId: id, name, exercises: exercises.map((e) => ({ ...e })) };
 }
 

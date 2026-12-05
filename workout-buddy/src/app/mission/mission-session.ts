@@ -1,13 +1,17 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { buddyName } from '../data/buddies';
 import { today, weekdayIndex } from '../data/dates';
-import { BuddyId, Mission, Unit, Workout } from '../data/models';
-import { nextWorkout } from '../data/plan';
-import { PlayerStore } from '../data/player-store';
+import { Activity, BuddyId, LocalDate, Mission, Preset, Unit, Workout } from '../data/models';
+import { dayFor, nextWorkout } from '../data/plan';
+import { Player, PlayerStore } from '../data/player-store';
 import { multiplier, streak } from '../data/rules';
 import * as machine from './mission-machine';
 import { SavedSession } from './mission-machine';
 import { MissionStore } from './mission-store';
+
+const BUZZ_MS = 400;
+// A countdown found this long after zero ran out while the app wasn't on screen.
+const ON_SCREEN_MS = 1000;
 
 /** The live mission: ready → lifting → resting → ready. Every change is saved before it shows. */
 @Injectable({ providedIn: 'root' })
@@ -19,20 +23,33 @@ export class MissionSession {
   /** The unit chosen at setup. */
   readonly unit = this.unitChoice.asReadonly();
   private readonly names = signal(new Map<number, string>());
-  /** `undefined` until loaded, `null` on a rest day. */
-  private readonly todays = signal<Workout | null | undefined>(undefined);
-  /** The workout planned for today, from the split. */
+  private readonly day = signal<LocalDate>(today());
+  /** The day the signals below were read for. */
+  readonly date = this.day.asReadonly();
+  private readonly todays = signal<Workout | null>(null);
+  /** The workout planned for today, from the split. `null` on a rest day. */
   readonly todaysWorkout = this.todays.asReadonly();
-  /** Loaded, with no mission to resume or show. */
-  readonly noMission = computed(() => !this.loaded() && this.todays() !== undefined);
+  private readonly library = signal<Preset[]>([]);
+  readonly presets = this.library.asReadonly();
+  private readonly history = signal<Mission[]>([]);
+  /** Today's scheduled mission, once stored. */
+  readonly scheduledMission = computed(() =>
+    this.history().find((m) => m.scheduledDate === this.day()),
+  );
+  readonly activeMission = computed(() => this.history().find((m) => m.status === 'active'));
+  readonly completedToday = computed(() =>
+    this.history().filter((m) => machine.completedOn(m, this.day())),
+  );
+  readonly streak = computed(() => streak(this.history()));
+  readonly multiplier = computed(() => multiplier(this.streak()));
   private readonly equipped = signal<BuddyId>('buddy-1');
   readonly equippedBuddy = this.equipped.asReadonly();
-  private readonly run = signal(0);
-  readonly streak = this.run.asReadonly();
-  readonly multiplier = computed(() => multiplier(this.run()));
   private readonly upcoming = signal<ReturnType<typeof nextWorkout>>(undefined);
   /** The next training day after today. */
   readonly nextWorkout = this.upcoming.asReadonly();
+  private vibration = true;
+  /** The rest deadline last seen to pass, so each countdown buzzes at most once. */
+  private endedRest?: number;
 
   private readonly saved = signal<SavedSession | null>(null);
   readonly loaded = computed(() => this.saved() !== null);
@@ -41,6 +58,8 @@ export class MissionSession {
   readonly mission = computed(() => this.saved()!.mission);
   readonly sets = computed(() => this.saved()!.sets);
   readonly phase = computed(() => this.mission().phase!);
+  readonly activity = computed(() => this.mission().activity);
+  readonly extra = computed(() => machine.isExtra(this.mission()));
   /** The buddy recorded when the mission started. */
   readonly buddyName = computed(() => buddyName(this.mission().buddyId!));
   private readonly planned = computed(() => machine.plannedExercise(this.saved()!));
@@ -67,6 +86,13 @@ export class MissionSession {
     })),
   );
 
+  /** The exercise the rest buttons change, and its rest time in this mission. */
+  readonly rest = computed(() => {
+    const { exerciseId, restSeconds } =
+      this.mission().workout.exercises[machine.restTarget(this.saved()!)];
+    return { name: this.exerciseNameFor(exerciseId), seconds: restSeconds };
+  });
+
   /** The last set logged for the current exercise, used to prefill the fields. */
   readonly lastSet = computed(() =>
     this.sets()
@@ -78,30 +104,88 @@ export class MissionSession {
     return this.names().get(exerciseId)!;
   }
 
-  /** Resumes the active mission or shows today's finished one. Starts nothing. */
-  load(now = Date.now()): Promise<void> {
-    return this.open(false, now);
+  /** Shows a mission without starting anything: see `MissionStore.show`. */
+  load(now = Date.now(), id?: number): Promise<void> {
+    return this.open((date) => this.store.show(date, id), now);
   }
 
-  /** Starts the mission planned for today, or resumes the active one. */
+  /** Starts the mission scheduled today, or resumes the active one. */
   start(now = Date.now()): Promise<void> {
-    return this.open(true, now);
+    return this.open(
+      (date, { profile }, planned) => this.store.start(date, profile.equippedBuddyId, planned),
+      now,
+    );
   }
 
-  private async open(start: boolean, now: number): Promise<void> {
+  /** Starts an extra mission from a preset, or resumes the active one. */
+  startWorkout(preset: Preset, now = Date.now()): Promise<void> {
+    return this.open(
+      (date, { profile }) => this.store.startExtra(date, profile.equippedBuddyId, dayFor(preset)),
+      now,
+    );
+  }
+
+  /** Starts an extra activity, or resumes the active mission. */
+  startActivity(name: string, now = Date.now()): Promise<void> {
+    return this.open((date, { profile }) => {
+      const distanceUnit = profile.unit === 'kg' ? 'km' : 'mi';
+      return this.store.startExtra(
+        date,
+        profile.equippedBuddyId,
+        { name, exercises: [] },
+        { minutes: null, distance: null, distanceUnit },
+      );
+    }, now);
+  }
+
+  /** Does another preset today in place of the planned workout. The plan stays as it is. */
+  async chooseWorkout(preset: Preset): Promise<void> {
+    const chosen = await this.store.choose(this.day(), dayFor(preset));
+    this.history.update((all) => [...all.filter((m) => m.id !== chosen.id), chosen]);
+  }
+
+  /** Everything is read before `write`, so nothing can fail once a mission is saved. */
+  private async open(
+    write: (
+      date: LocalDate,
+      player: Player,
+      planned: Workout | null,
+    ) => Promise<SavedSession | null>,
+    now: number,
+  ): Promise<void> {
     const date = today();
-    const { profile, exercises, plan } = await this.players.load(date);
-    this.unitChoice.set(profile.unit);
-    this.names.set(new Map(exercises.map((e) => [e.id, e.name])));
+    const player = await this.players.load(date);
+    const { profile, exercises, presets, plan } = player;
+    const history = await this.store.history();
     const planned = plan?.week[weekdayIndex(date)] ?? null;
-    const buddyId = profile.equippedBuddyId;
-    const session = await this.store.open(date, start ? { buddyId, planned } : undefined);
-    this.run.set(streak(await this.store.history()));
-    this.equipped.set(buddyId);
+    const session = await write(date, player, planned);
+
+    this.day.set(date);
+    this.unitChoice.set(profile.unit);
+    this.vibration = profile.vibration ?? true;
+    this.names.set(new Map(exercises.map((e) => [e.id, e.name])));
+    this.library.set(presets);
+    // As read before `write`: Today is still on screen while the page turns away from it.
+    this.history.set(history);
+    this.equipped.set(profile.equippedBuddyId);
     this.upcoming.set(plan && nextWorkout(plan.week, date));
     this.todays.set(planned);
     this.saved.set(session);
-    this.tick(now);
+    this.settle(now);
+  }
+
+  /** Changes the current exercise's rest, or during a rest the one just logged. */
+  adjustRest(seconds: number, now = Date.now()): Promise<void> {
+    return this.save((saved) => machine.adjustRest(saved, seconds, now));
+  }
+
+  enterActivity(activity: Activity): Promise<void> {
+    return this.save((saved) => machine.enterActivity(saved, activity));
+  }
+
+  async setVibration(on: boolean): Promise<void> {
+    await this.players.setVibration(on);
+    this.vibration = on;
   }
 
   startSet(): Promise<void> {
@@ -116,25 +200,36 @@ export class MissionSession {
     return this.save((saved) => machine.switchExercise(saved, exerciseIndex));
   }
 
-  /** Completes the mission, early or not. Needs at least one logged set. */
+  /** Completes the mission, early or not. Needs a logged set, or an activity's duration. */
   finish(now = Date.now()): Promise<void> {
     return this.save((saved, history) => machine.finish(saved, history, now));
   }
 
-  /** Ends a session with no logged sets, leaving nothing loaded. */
+  /** Ends a session with nothing logged, leaving nothing loaded. */
   async abandon(): Promise<void> {
     await this.save(machine.abandon);
     if (this.mission().status === 'pending') this.saved.set(null);
   }
 
   /**
-   * Shows Ready once the rest deadline has passed. Nothing is saved: the stored deadline already
-   * says the rest is over.
+   * Shows Ready once the rest deadline has passed, and buzzes if it passed on screen. Nothing is
+   * saved: the stored deadline already says the rest is over.
    */
   tick(now = Date.now()): void {
+    const previous = this.endedRest;
+    const ended = this.settle(now);
+    if (ended === undefined || ended === previous || now - ended >= ON_SCREEN_MS) return;
+    // Optional call: some browsers, including Safari on iPhone, can't vibrate.
+    if (this.vibration && !document.hidden) navigator.vibrate?.(BUZZ_MS);
+  }
+
+  /** Shows Ready for an expired rest and returns the deadline that passed. */
+  private settle(now: number): number | undefined {
     const saved = this.saved();
     const change = saved && machine.endExpiredRest(saved, now);
-    if (change) this.saved.set({ ...saved, mission: change.mission });
+    if (!change) return undefined;
+    this.saved.set({ ...saved, mission: change.mission });
+    return (this.endedRest = saved.mission.restEndsAt);
   }
 
   private async save(

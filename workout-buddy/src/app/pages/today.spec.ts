@@ -43,7 +43,9 @@ describe('TodayPage', () => {
   }
 
   const text = () => page.textContent!.replace(/\s+/g, ' ');
-  const button = () => page.querySelector('button');
+  const button = () => page.querySelector<HTMLButtonElement>('button.scheduled');
+  const named = (label: string) =>
+    page.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
   async function tap() {
     button()!.click();
@@ -84,15 +86,79 @@ describe('TodayPage', () => {
     expect(visited).toEqual(['/mission']);
   });
 
-  it.each([
-    ['active', 'Resume mission'],
-    ['completed', 'View result'],
-  ] as const)('links to a mission that is %s instead of offering Embark', async (status, link) => {
-    const saved = await store.open(today(), { buddyId: 'buddy-1', planned: planned() });
+  async function scheduledAs(status: 'active' | 'completed') {
+    const saved = await store.start(today(), 'buddy-1', planned());
     store.saved = { ...saved!, mission: { ...saved!.mission, status } };
     await open();
-    expect(page.querySelector('a[href="/mission"]')?.textContent).toBe(link);
     expect(button()).toBeNull();
+  }
+
+  it('links to an active mission and offers no other start', async () => {
+    await scheduledAs('active');
+    expect(page.querySelector('a[href="/mission"]')?.textContent).toBe('Resume mission');
+    expect(page.querySelector('.add button')).toBeNull();
+    expect(page.querySelector('.swap')).toBeNull();
+  });
+
+  it('lists a completed mission with a link to its result', async () => {
+    await scheduledAs('completed');
+    expect(text()).toContain('Mission complete');
+    expect(page.querySelector('.done a')?.getAttribute('href')).toBe('/mission/1');
+    expect(page.querySelector('.swap')).toBeNull();
+    expect(page.querySelector('.add button')).not.toBeNull();
+  });
+
+  it('shows the new day instead of starting it when left open past midnight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 23, 59));
+    await open();
+    vi.setSystemTime(new Date(2026, 11, 5, 0, 1));
+    await tap();
+    expect(store.saved).toBeUndefined();
+    expect(visited).toEqual([]);
+    expect(text()).toContain("It's a new day.");
+    await tap();
+    expect(store.saved!.mission.scheduledDate).toBe('2026-12-05');
+    vi.useRealTimers();
+  });
+
+  it('starts an extra activity from Add mission', async () => {
+    await open();
+    named('Embark on mission: Swimming').click();
+    await settle();
+    expect(store.saved!.mission).toMatchObject({ status: 'active', workout: { name: 'Swimming' } });
+    expect(store.saved!.mission.scheduledDate).toBeUndefined();
+    expect(visited).toEqual(['/mission']);
+  });
+
+  it('asks for a name before starting another activity', async () => {
+    await open();
+    named('Embark on mission: other activity').click();
+    await settle();
+    expect(text()).toContain('Name your activity.');
+    expect(store.saved).toBeUndefined();
+    const input = page.querySelector<HTMLInputElement>('#other')!;
+    input.value = '  Climbing ';
+    input.dispatchEvent(new Event('input'));
+    named('Embark on mission: other activity').click();
+    await settle();
+    expect(store.saved!.mission.workout.name).toBe('Climbing');
+  });
+
+  it('swaps in another preset for today', async () => {
+    players.presets.push({
+      id: 2,
+      name: 'Lower',
+      nameKey: 'lower',
+      exercises: [{ exerciseId: 2, sets: 4, restSeconds: 120 }],
+    });
+    await open();
+    page.querySelector<HTMLButtonElement>('.swap button')!.click();
+    await settle();
+    expect(page.querySelector('h2')?.textContent).toBe('Lower');
+    expect(text()).toContain('Barbell row: 4 sets');
+    await tap();
+    expect(store.saved!.mission.workout.name).toBe('Lower');
   });
 
   it('names the next workout and its date on a rest day', async () => {
@@ -111,5 +177,7 @@ describe('TodayPage', () => {
     expect(text()).toContain('Rest day');
     expect(text()).toContain(`Next workout: Upper on ${date}.`);
     expect(button()).toBeNull();
+    expect(page.querySelector('.swap')).toBeNull();
+    expect(named('Embark on mission: Upper')).not.toBeNull();
   });
 });

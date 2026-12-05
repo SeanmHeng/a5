@@ -3,8 +3,8 @@ import { buildPlan } from './plan';
 import { Player, PlayerStore, SetupChoices } from './player-store';
 
 /** Test stand-in for IndexedDB. Set `failing` to make saves reject. */
-export class MemoryPlayerStore implements Pick<PlayerStore, 'isSetUp' | 'load' | 'completeSetup'> {
-  player?: Player;
+export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
+  player?: Omit<Player, 'presets'>;
   presets: Preset[] = [];
   failing = false;
 
@@ -14,7 +14,12 @@ export class MemoryPlayerStore implements Pick<PlayerStore, 'isSetUp' | 'load' |
 
   async load(_: LocalDate): Promise<Player> {
     if (!this.player) throw new Error('Setup is not finished');
-    return this.player;
+    return { ...this.player, presets: this.presets };
+  }
+
+  async setVibration(on: boolean): Promise<void> {
+    if (this.failing) throw new Error('Save failed');
+    this.player!.profile = { ...this.player!.profile, vibration: on };
   }
 
   async completeSetup(

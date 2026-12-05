@@ -9,13 +9,15 @@ label {
 }
 
 input,
+select,
 button {
   box-sizing: border-box;
   width: 100%;
   font: inherit;
 }
 
-input {
+input,
+select {
   padding: 0.5rem;
   font-size: 1.5rem;
 }
@@ -49,6 +51,32 @@ button[aria-disabled='true'] {
 
 .exit {
   margin-top: 1.5rem;
+}
+
+select {
+  margin-bottom: 0.75rem;
+}
+
+.rest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.rest p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.rest button {
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+.result a {
+  display: block;
+  padding: 0.5rem 0;
 }
 
 [role='group'] button,

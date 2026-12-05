@@ -13,10 +13,10 @@ import {
   text,
 } from './harness.mjs';
 
-/** Empties tables in the app's database, then edits plans if asked. */
-const clear = (tables, restDays = false) =>
+/** Empties tables in the app's database, then makes today a rest day if asked. */
+const clear = (tables, restToday = false) =>
   run(
-    `new Promise((res) => { const open = indexedDB.open('workout-buddy'); open.onsuccess = () => { const db = open.result; const tx = db.transaction(${JSON.stringify([...tables, 'plans'])}, 'readwrite'); ${JSON.stringify(tables)}.forEach((n) => tx.objectStore(n).clear()); if (${restDays}) { const plans = tx.objectStore('plans'); plans.getAll().onsuccess = (e) => { const p = e.target.result[0]; p.week[(new Date().getDay() + 6) % 7] = null; plans.put(p); }; } tx.oncomplete = () => { db.close(); res(); }; }; })`,
+    `new Promise((res) => { const open = indexedDB.open('workout-buddy'); open.onsuccess = () => { const db = open.result; const tx = db.transaction(${JSON.stringify([...tables, 'plans'])}, 'readwrite'); ${JSON.stringify(tables)}.forEach((n) => tx.objectStore(n).clear()); if (${restToday}) { const plans = tx.objectStore('plans'); plans.getAll().onsuccess = (e) => { const p = e.target.result[0]; p.week[(new Date().getDay() + 6) % 7] = null; plans.put(p); }; } tx.oncomplete = () => { db.close(); res(); }; }; })`,
   );
 const timer = () => run('document.querySelector("[role=timer]")?.textContent.trim() ?? null');
 async function logOne() {
@@ -110,8 +110,17 @@ await browse(async () => {
     /Rest day[\s\S]*Next workout: Upper on \w+day/.test(rest),
     rest,
   );
-  check('rest day offers no Embark', !rest.includes('Embark'));
+  check(
+    'rest day offers no scheduled Embark',
+    await run('!document.querySelector("button.scheduled")'),
+  );
   check('no horizontal scroll on a rest day', (await overflow()) <= 0);
-  await go('/mission');
-  check('rest day starts no mission', (await store('missions')).length === 0);
+  await run(`document.querySelector('button[aria-label="Embark on mission: Walking"]').click()`);
+  await sleep(1200);
+  const started = await store('missions');
+  check(
+    'a rest day can only start an extra mission',
+    started.length === 1 && !('scheduledDate' in started[0]),
+    JSON.stringify(started),
+  );
 });

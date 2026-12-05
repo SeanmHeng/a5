@@ -237,4 +237,54 @@ describe('MissionPage', () => {
     expect(store.saved!.sets.length).toBe(1);
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
+
+  it('adjusts the rest and its countdown', async () => {
+    await logOneSet();
+    expect(page.textContent).toContain('Rest for Bench press: 3:00');
+    const more = () =>
+      page.querySelector<HTMLButtonElement>('[aria-label="Rest 15 seconds more"]')!;
+    more().click();
+    await wait(0);
+    more().click();
+    await wait(0);
+    expect(page.textContent).toContain('Rest for Bench press: 3:30');
+    expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/3:(30|29)/);
+  });
+
+  it('saves activity entries as typed and requires a duration to finish', async () => {
+    const session = TestBed.inject(MissionSession);
+    await session.abandon();
+    await session.startActivity('Running');
+    fixture.destroy();
+    fixture = TestBed.createComponent(MissionPage);
+    page = fixture.nativeElement;
+    await wait(0);
+
+    await tap('Finish mission');
+    expect(page.textContent).toContain('Enter a whole number of minutes');
+    expect(buttonNamed('End session')).toBeDefined();
+
+    for (const [id, value] of [
+      ['minutes', '25'],
+      ['distance', '3.5'],
+    ]) {
+      input(id).value = value;
+      input(id).dispatchEvent(new Event('input', { bubbles: true }));
+      await wait(0);
+    }
+    expect(store.saved!.mission.activity).toMatchObject({ minutes: 25, distance: 3.5 });
+    expect(buttonNamed('End session')).toBeUndefined();
+
+    await tap('Finish mission');
+    const result = page.querySelector('.result')!.textContent!.replace(/\s+/g, ' ');
+    expect(result).toContain('Buddy 1 earned 25 XP.');
+    expect(result).toContain('Duration: 25 min. Distance: 3.5 mi.');
+  });
+
+  it('does not claim there is no mission while it is still loading', () => {
+    fixture.destroy();
+    fixture = TestBed.createComponent(MissionPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Loading your mission');
+  });
 });

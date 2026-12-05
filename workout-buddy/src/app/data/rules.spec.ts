@@ -2,10 +2,13 @@ import { SetRecord } from './models';
 import {
   earnsPr,
   estimateOneRepMax,
+  extraGold,
+  extraPayout,
   levelProgress,
   missionGold,
   multiplier,
   payout,
+  streak,
   strengthRecord,
 } from './rules';
 
@@ -138,5 +141,26 @@ describe('strengthRecord', () => {
     const record = strengthRecord([set(2, 80, 6, 200), set(1, 75, 6, 100)])!;
     expect(record.baseline.set.missionId).toBe(1);
     expect(record.stamp).toBe('PR');
+  });
+});
+
+describe('extra missions', () => {
+  it('pay flat XP and gold, plus any PR bonus', () => {
+    expect(extraPayout(extraGold(1))).toEqual({
+      xp: 25,
+      gold: 10,
+      breakdown: { completionGold: 5, prBonus: 5 },
+    });
+  });
+
+  it('neither count toward the streak nor break it', () => {
+    const day = { dueDate: '2000-01-01', workout: { name: 'Upper', exercises: [] } };
+    expect(
+      streak([
+        { ...day, id: 1, scheduledDate: '2000-01-01', status: 'completed' },
+        { ...day, id: 2, status: 'completed' },
+        { ...day, id: 3, status: 'missed' },
+      ]),
+    ).toBe(1);
   });
 });

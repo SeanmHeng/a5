@@ -19,13 +19,37 @@ dd {
   font-weight: bold;
 }
 
+input,
 button {
   box-sizing: border-box;
   width: 100%;
-  padding: 1rem;
+  padding: 0.5rem;
   font: inherit;
+}
+
+.scheduled {
+  padding: 1rem;
   font-size: 1.25rem;
   font-weight: bold;
+}
+
+summary {
+  padding: 0.75rem 0;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.choices {
+  padding: 0;
+  list-style: none;
+}
+
+.choices li {
+  margin-bottom: 1rem;
+}
+
+.done a {
+  margin-left: 0.5rem;
 }
 
 button[aria-disabled='true'] {

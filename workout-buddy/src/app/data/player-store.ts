@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { db } from './db';
-import { BuddyId, Exercise, LocalDate, PlanVersion, Profile, Unit } from './models';
+import { BuddyId, Exercise, LocalDate, PlanVersion, Preset, Profile, Unit } from './models';
 import { buildPlan, DraftWeek, DraftWorkout } from './plan';
 
 export interface SetupChoices {
@@ -13,6 +13,7 @@ export interface SetupChoices {
 export interface Player {
   profile: Profile;
   exercises: Exercise[];
+  presets: Preset[];
   /** The weekly split in force on the requested date. */
   plan?: PlanVersion;
 }
@@ -25,13 +26,18 @@ export class PlayerStore {
   }
 
   load(date: LocalDate): Promise<Player> {
-    return db.transaction('r', db.profile, db.exercises, db.plans, async () => {
+    return db.transaction('r', db.profile, db.exercises, db.presets, db.plans, async () => {
       const profile = await db.profile.get('player');
       if (!profile) throw new Error('Setup is not finished');
       const exercises = await db.exercises.toArray();
+      const presets = await db.presets.toArray();
       const plan = await db.plans.where('effectiveFrom').belowOrEqual(date).last();
-      return { profile, exercises, plan };
+      return { profile, exercises, presets, plan };
     });
+  }
+
+  async setVibration(on: boolean): Promise<void> {
+    await db.profile.update('player', { vibration: on });
   }
 
   /**

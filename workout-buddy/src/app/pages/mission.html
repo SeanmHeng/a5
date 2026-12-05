@@ -1,29 +1,52 @@
 <h1>Mission</h1>
 
-@if (!session.loaded() && failed()) {
-  <p role="alert" class="error">Couldn't open your mission.</p>
-  <button type="button" (click)="load()">Retry</button>
-} @else if (session.noMission()) {
-  <p>No mission in progress. Embark from Today.</p>
-  <a routerLink="/today">Back to Today</a>
+@if (!ready()) {
+  @if (failed()) {
+    <p role="alert" class="error">Couldn't open your mission.</p>
+    <button type="button" (click)="load()">Retry</button>
+  } @else {
+    <p>Loading your mission…</p>
+  }
 } @else if (!session.loaded()) {
-  <p>Loading your mission…</p>
+  <p>No mission in progress.</p>
+  <a routerLink="/today">Back to Today</a>
 } @else {
-  <p>{{ session.mission().workout.name }} with {{ session.buddyName() }}</p>
+  <div class="scene">
+    <app-buddy-portrait [buddy]="session.mission().buddyId!" />
+  </div>
+  <p>
+    {{ session.mission().workout.name }} with {{ session.buddyName() }}
+    @if (session.extra()) {
+      (extra mission)
+    }
+  </p>
 
   @if (session.award(); as award) {
     <section #result class="result" tabindex="-1" aria-labelledby="result-title">
       <h2 id="result-title">Result</h2>
       <p class="stamp">Mission complete</p>
       <p>
-        {{ session.buddyName() }} earned {{ award.xp }} XP at {{ award.multiplier.toFixed(1) }}×.
+        {{ session.buddyName() }} earned {{ award.xp }} XP{{
+          award.multiplier ? ' at ' + award.multiplier.toFixed(1) + '×' : ''
+        }}.
       </p>
-      <p>{{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.</p>
+      @if (session.activity(); as activity) {
+        <p>
+          Duration: {{ activity.minutes }} min.
+          @if (activity.distance !== null) {
+            Distance: {{ activity.distance }} {{ activity.distanceUnit }}.
+          }
+        </p>
+      } @else {
+        <p>{{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.</p>
+      }
       @if (award.breakdown; as gold) {
         <dl class="gold">
-          <dt>Completion</dt>
-          <dd>{{ gold.percent }}%</dd>
-          <dt>Completion gold</dt>
+          @if (gold.percent !== undefined) {
+            <dt>Completion</dt>
+            <dd>{{ gold.percent }}%</dd>
+          }
+          <dt>{{ session.extra() ? 'Extra mission gold' : 'Completion gold' }}</dt>
           <dd>{{ gold.completionGold }}</dd>
           <dt>PR bonus</dt>
           <dd>{{ gold.prBonus }}</dd>
@@ -33,8 +56,74 @@
       } @else {
         <p>You earned {{ award.gold }} gold.</p>
       }
-      <a routerLink="/record">View Strength Record</a>
+      @if (!session.activity()) {
+        <a routerLink="/record">View Strength Record</a>
+      }
+      <a routerLink="/today">Back to Today</a>
     </section>
+  } @else if (session.activity()) {
+    <form
+      [formGroup]="activityForm"
+      (input)="keepActivity()"
+      (ngSubmit)="finishActivity()"
+      novalidate
+    >
+      <label for="minutes">Duration (minutes)</label>
+      <input
+        id="minutes"
+        type="number"
+        inputmode="numeric"
+        formControlName="minutes"
+        [attr.aria-invalid]="showErrors() && activityForm.controls.minutes.invalid"
+        aria-describedby="minutes-error"
+      />
+      <p id="minutes-error" class="error">
+        @if (showErrors() && activityForm.controls.minutes.invalid) {
+          Enter a whole number of minutes, 1 or more.
+        }
+      </p>
+
+      <label for="distance">Distance (optional)</label>
+      <input
+        id="distance"
+        type="number"
+        inputmode="decimal"
+        step="any"
+        formControlName="distance"
+        [attr.aria-invalid]="showErrors() && activityForm.controls.distance.invalid"
+        aria-describedby="distance-error"
+      />
+      <p id="distance-error" class="error">
+        @if (showErrors() && activityForm.controls.distance.invalid) {
+          Enter a distance of 0 or more, or leave it blank.
+        }
+      </p>
+
+      <label for="distance-unit">Distance unit</label>
+      <select id="distance-unit" formControlName="distanceUnit" (change)="keepActivity()">
+        <option value="km">km</option>
+        <option value="mi">mi</option>
+      </select>
+
+      @if (failed() === 'draft') {
+        <p role="alert" class="error">Couldn't save your entry. A refresh would lose it.</p>
+      }
+      @if (failed() === 'end') {
+        <p role="alert" class="error">Couldn't save. Your mission is still open.</p>
+      }
+      <button type="submit" [attr.aria-disabled]="busy()">
+        {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+      </button>
+    </form>
+
+    @if (!hasDuration()) {
+      <div class="exit">
+        <p>No duration entered. Ending now discards this activity and earns nothing.</p>
+        <button type="button" [attr.aria-disabled]="busy()" (click)="endSession()">
+          End session
+        </button>
+      </div>
+    }
   } @else if (session.allSetsLogged()) {
     <p><strong>All planned sets are logged.</strong></p>
     @if (failed() === 'end') {
@@ -113,6 +202,30 @@
         }
       </button>
     </form>
+
+    @let rest = session.rest();
+    <div class="rest" role="group" aria-labelledby="rest-time">
+      <p id="rest-time">Rest for {{ rest.name }}: {{ restTime() }}</p>
+      <button
+        type="button"
+        aria-label="Rest 15 seconds less"
+        [attr.aria-disabled]="busy() || rest.seconds <= restLimits.min"
+        (click)="adjustRest(-15)"
+      >
+        −15 s
+      </button>
+      <button
+        type="button"
+        aria-label="Rest 15 seconds more"
+        [attr.aria-disabled]="busy() || rest.seconds >= restLimits.max"
+        (click)="adjustRest(15)"
+      >
+        +15 s
+      </button>
+    </div>
+    @if (failed() === 'rest') {
+      <p role="alert" class="error">Couldn't change the rest time. Try again.</p>
+    }
 
     <h3 id="exercises-title">Exercises</h3>
     @if (session.phase() === 'lifting') {

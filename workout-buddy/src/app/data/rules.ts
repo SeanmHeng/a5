@@ -3,6 +3,8 @@ import { Award, GoldBreakdown, Mission, SetRecord } from './models';
 const BASE_XP = 50;
 const FULL_COMPLETION_GOLD = 10;
 const PR_BONUS = 5;
+const EXTRA_XP = 25;
+const EXTRA_GOLD = 5;
 export const XP_PER_LEVEL = 100;
 export const MAX_SCORED_REPS = 10;
 
@@ -21,6 +23,15 @@ export function missionGold(countedSets: number, plannedSets: number, prs: numbe
   };
 }
 
+/** An extra mission pays flat gold, plus any PR bonus. */
+export function extraGold(prs: number): GoldBreakdown {
+  return { completionGold: EXTRA_GOLD, prBonus: PR_BONUS * prs };
+}
+
+export function extraPayout(gold: GoldBreakdown): Award {
+  return { xp: EXTRA_XP, gold: gold.completionGold + gold.prBonus, breakdown: gold };
+}
+
 /** `streak` includes the mission being completed. */
 export function payout(streak: number, gold: GoldBreakdown): Award {
   const bonus = multiplier(streak);
@@ -32,9 +43,13 @@ export function payout(streak: number, gold: GoldBreakdown): Award {
   };
 }
 
-/** Completed missions in a row, in due-date order. Only a missed mission breaks the run. */
+/**
+ * Completed scheduled missions in a row, in due-date order. Only a missed mission breaks the run,
+ * and extra missions don't count.
+ */
 export function streak(missions: Mission[]): number {
-  return [...missions]
+  return missions
+    .filter((m) => m.scheduledDate !== undefined)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
     .reduce((run, { status }) => {
       if (status === 'missed') return 0;
