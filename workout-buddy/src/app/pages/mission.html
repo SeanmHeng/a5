@@ -1,75 +1,94 @@
 <h1>Mission</h1>
-<p>{{ session.mission().workout.name }} with {{ session.buddyName }}</p>
 
-@if (session.allSetsLogged()) {
-  <p><strong>All planned sets are logged.</strong></p>
+@if (!session.loaded()) {
+  @if (failed()) {
+    <p role="alert" class="error">Couldn't open your mission.</p>
+    <button type="button" (click)="load()">Retry</button>
+  } @else {
+    <p>Loading your mission…</p>
+  }
 } @else {
-  <h2>{{ session.exerciseName() }}</h2>
-  <p>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</p>
+  <p>{{ session.mission().workout.name }} with {{ session.buddyName }}</p>
 
-  <p>
-    Status: <strong class="phase">{{ phaseLabel() }}</strong>
-    @if (session.phase() === 'resting') {
-      <span role="timer">{{ countdown() }}</span>
-    }
-  </p>
+  @if (session.allSetsLogged()) {
+    <p><strong>All planned sets are logged.</strong></p>
+  } @else {
+    <h2>{{ session.exerciseName() }}</h2>
+    <p>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</p>
 
-  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <label for="reps">Reps</label>
-    <input
-      id="reps"
-      type="number"
-      inputmode="numeric"
-      formControlName="reps"
-      [attr.aria-invalid]="showErrors() && form.controls.reps.invalid"
-      aria-describedby="reps-error"
-    />
-    <p id="reps-error" class="error">
-      @if (showErrors() && form.controls.reps.invalid) {
-        Enter a whole number of reps, 1 or more.
+    <p>
+      Status: <strong class="phase">{{ phaseLabel() }}</strong>
+      @if (session.phase() === 'resting') {
+        <span role="timer">{{ countdown() }}</span>
       }
     </p>
 
-    <label for="weight">Weight ({{ session.unit }})</label>
-    <input
-      id="weight"
-      type="number"
-      inputmode="decimal"
-      step="any"
-      formControlName="weight"
-      [attr.aria-invalid]="showErrors() && form.controls.weight.invalid"
-      aria-describedby="weight-error"
-    />
-    <p id="weight-error" class="error">
-      @if (showErrors() && form.controls.weight.invalid) {
-        Enter a weight of 0 or more. Use 0 for an unloaded set.
-      }
-    </p>
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <label for="reps">Reps</label>
+      <input
+        id="reps"
+        type="number"
+        inputmode="numeric"
+        formControlName="reps"
+        [attr.aria-invalid]="showErrors() && form.controls.reps.invalid"
+        aria-describedby="reps-error"
+      />
+      <p id="reps-error" class="error">
+        @if (showErrors() && form.controls.reps.invalid) {
+          Enter a whole number of reps, 1 or more.
+        }
+      </p>
 
-    <button type="submit">
-      @switch (session.phase()) {
-        @case ('ready') {
-          Start set
+      <label for="weight">Weight ({{ session.unit }})</label>
+      <input
+        id="weight"
+        type="number"
+        inputmode="decimal"
+        step="any"
+        formControlName="weight"
+        [attr.aria-invalid]="showErrors() && form.controls.weight.invalid"
+        aria-describedby="weight-error"
+      />
+      <p id="weight-error" class="error">
+        @if (showErrors() && form.controls.weight.invalid) {
+          Enter a weight of 0 or more. Use 0 for an unloaded set.
         }
-        @case ('lifting') {
-          Log set &amp; rest
-        }
-        @case ('resting') {
-          Start next set
-        }
-      }
-    </button>
-  </form>
-}
+      </p>
 
-@if (session.sets().length) {
-  <h2>Logged sets</h2>
-  <ol>
-    @for (set of session.sets(); track set.id) {
-      <li>
-        {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
-        {{ set.unit }}
-      </li>
-    }
-  </ol>
+      @if (failed()) {
+        <p role="alert" class="error">Couldn't save. Your entry is still here.</p>
+      }
+
+      <!-- aria-disabled rather than disabled, so keyboard focus stays on the button. -->
+      <button type="submit" [attr.aria-disabled]="busy()">
+        @if (failed()) {
+          Retry
+        } @else {
+          @switch (session.phase()) {
+            @case ('ready') {
+              Start set
+            }
+            @case ('lifting') {
+              Log set &amp; rest
+            }
+            @case ('resting') {
+              Start next set
+            }
+          }
+        }
+      </button>
+    </form>
+  }
+
+  @if (session.sets().length) {
+    <h2>Logged sets</h2>
+    <ol>
+      @for (set of session.sets(); track set.id) {
+        <li>
+          {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
+          {{ set.unit }}
+        </li>
+      }
+    </ol>
+  }
 }

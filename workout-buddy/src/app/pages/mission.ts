@@ -17,6 +17,10 @@ function zeroOrMore({ value }: AbstractControl): ValidationErrors | null {
   return Number.isFinite(value) && value >= 0 ? null : { weight: true };
 }
 
+// A save finishes in a few milliseconds and the button then changes meaning, so it stays
+// disabled a little longer to swallow the second tap of a double tap.
+export const TAP_GUARD_MS = 500;
+
 const PHASE_LABELS: Record<MissionPhase, string> = {
   ready: 'Ready',
   lifting: 'Lifting',
@@ -37,6 +41,8 @@ export class MissionPage {
     weight: new FormControl<number | null>(null, zeroOrMore),
   });
   protected readonly showErrors = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly failed = signal(false);
   private readonly now = signal(Date.now());
 
   protected readonly phaseLabel = computed(() => PHASE_LABELS[this.session.phase()]);
@@ -48,15 +54,24 @@ export class MissionPage {
   });
 
   constructor() {
-    this.prefill();
-    this.tick();
+    void this.load();
     const timer = setInterval(() => this.tick(), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  protected submit(): void {
+  protected async load(): Promise<void> {
+    if (await this.attempt(() => this.session.load())) {
+      this.tick();
+      this.prefill();
+      this.busy.set(false);
+    }
+  }
+
+  protected async submit(): Promise<void> {
+    if (this.busy()) return;
+
     if (this.session.phase() !== 'lifting') {
-      this.session.startSet();
+      if (await this.attempt(() => this.session.startSet())) this.releaseAfterGuard();
       return;
     }
     if (this.form.invalid) {
@@ -64,11 +79,31 @@ export class MissionPage {
       return;
     }
     const { reps, weight } = this.form.getRawValue();
-    const now = Date.now();
-    this.session.logSet(reps!, weight!, now);
-    this.now.set(now);
     this.showErrors.set(false);
-    this.prefill();
+    if (await this.attempt(() => this.session.logSet(reps!, weight!))) {
+      this.tick();
+      this.prefill();
+      this.releaseAfterGuard();
+    }
+  }
+
+  /** Runs a save with the button disabled. On success the caller releases the button. */
+  private async attempt(save: () => Promise<void>): Promise<boolean> {
+    this.busy.set(true);
+    this.failed.set(false);
+    try {
+      await save();
+      return true;
+    } catch (error) {
+      console.error(error);
+      this.failed.set(true);
+      this.busy.set(false);
+      return false;
+    }
+  }
+
+  private releaseAfterGuard(): void {
+    setTimeout(() => this.busy.set(false), TAP_GUARD_MS);
   }
 
   private prefill(): void {
