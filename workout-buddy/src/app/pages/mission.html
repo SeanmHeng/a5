@@ -10,11 +10,43 @@
 } @else {
   <p>{{ session.mission().workout.name }} with {{ session.buddyName }}</p>
 
-  @if (session.allSetsLogged()) {
+  @if (session.award(); as award) {
+    <section #result class="result" tabindex="-1" aria-labelledby="result-title">
+      <h2 id="result-title">Result</h2>
+      <p class="stamp">Mission complete</p>
+      <p>{{ session.buddyName }} earned {{ award.xp }} XP at {{ award.multiplier.toFixed(1) }}×.</p>
+      <p>{{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.</p>
+      @if (award.breakdown; as gold) {
+        <dl class="gold">
+          <dt>Completion</dt>
+          <dd>{{ gold.percent }}%</dd>
+          <dt>Completion gold</dt>
+          <dd>{{ gold.completionGold }}</dd>
+          <dt>PR bonus</dt>
+          <dd>{{ gold.prBonus }}</dd>
+          <dt>Total gold</dt>
+          <dd>{{ award.gold }}</dd>
+        </dl>
+      } @else {
+        <p>You earned {{ award.gold }} gold.</p>
+      }
+      <a routerLink="/record">View Strength Record</a>
+    </section>
+  } @else if (session.allSetsLogged()) {
     <p><strong>All planned sets are logged.</strong></p>
+    @if (failed() === 'end') {
+      <p role="alert" class="error">Couldn't save. Your sets are still here.</p>
+    }
+    <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
+      {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+    </button>
   } @else {
     <h2>{{ session.exerciseName() }}</h2>
-    <p>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</p>
+    @if (session.setNumber() > session.plannedSets()) {
+      <p>Extra set: all {{ session.plannedSets() }} planned sets are logged.</p>
+    } @else {
+      <p>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</p>
+    }
 
     <p>
       Status: <strong class="phase">{{ phaseLabel() }}</strong>
@@ -55,13 +87,13 @@
         }
       </p>
 
-      @if (failed()) {
+      @if (failed() === 'set') {
         <p role="alert" class="error">Couldn't save. Your entry is still here.</p>
       }
 
       <!-- aria-disabled rather than disabled, so keyboard focus stays on the button. -->
       <button type="submit" [attr.aria-disabled]="busy()">
-        @if (failed()) {
+        @if (failed() === 'set') {
           Retry
         } @else {
           @switch (session.phase()) {
@@ -78,6 +110,87 @@
         }
       </button>
     </form>
+
+    <h3 id="exercises-title">Exercises</h3>
+    @if (session.phase() === 'lifting') {
+      <p>Log this set before switching.</p>
+    }
+    <ul class="exercises" aria-labelledby="exercises-title">
+      @for (exercise of session.exercises(); track exercise.index) {
+        <li>
+          <button
+            #choice
+            type="button"
+            [attr.aria-current]="exercise.current"
+            [attr.aria-disabled]="busy() || session.phase() === 'lifting'"
+            (click)="choose(exercise.index, choice)"
+          >
+            {{ exercise.name }}: {{ exercise.logged }} of {{ exercise.planned }} sets
+            @if (exercise.current) {
+              (current)
+            }
+          </button>
+        </li>
+      }
+    </ul>
+    @if (switching(); as target) {
+      <div #warning role="group" tabindex="-1" aria-labelledby="warning-text">
+        <p id="warning-text">
+          You haven’t finished your sets for {{ session.exerciseName() }} ({{
+            session.setNumber() - 1
+          }}
+          of {{ session.plannedSets() }}). Switch anyway?
+        </p>
+        <button
+          type="button"
+          [attr.aria-disabled]="busy()"
+          (click)="switchTo(target.index, target.opener)"
+        >
+          Switch
+        </button>
+        <button type="button" (click)="stay(target.opener)">Stay</button>
+      </div>
+    }
+    @if (failed() === 'switch') {
+      <p role="alert" class="error">Couldn't switch exercise. Try again.</p>
+    }
+
+    <div class="exit">
+      @if (failed() === 'end') {
+        <p role="alert" class="error">Couldn't save. Your mission is still open.</p>
+      }
+      @if (session.sets().length === 0) {
+        <p>No sets logged yet. Ending now earns nothing.</p>
+        <button type="button" [attr.aria-disabled]="busy()" (click)="endSession()">
+          {{ failed() === 'end' ? 'Retry' : 'End session' }}
+        </button>
+      } @else {
+        <button
+          #finishEarly
+          type="button"
+          [attr.aria-expanded]="confirming()"
+          (click)="confirming.set(true)"
+        >
+          Finish early
+        </button>
+        @if (confirming()) {
+          @let gold = session.expectedGold();
+          <div #confirmation role="group" tabindex="-1" aria-labelledby="confirm-text">
+            <p id="confirm-text">
+              You've logged {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned
+              sets. Finishing now pays {{ gold.completionGold + gold.prBonus }} gold (completion
+              {{ gold.completionGold }}, PR bonus {{ gold.prBonus }}). Finish the mission now?
+            </p>
+            <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
+              {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+            </button>
+            <button type="button" (click)="confirming.set(false); finishEarly.focus()">
+              Keep training
+            </button>
+          </div>
+        }
+      }
+    </div>
   }
 
   @if (session.sets().length) {

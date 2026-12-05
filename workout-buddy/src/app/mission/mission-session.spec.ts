@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { Mission } from '../data/models';
 import { MemoryMissionStore } from './memory-mission-store';
 import { REST_MS } from './mission-machine';
 import { MissionSession } from './mission-session';
 import { MissionStore } from './mission-store';
+
+function completed(id: number, date: string): Mission {
+  const workout = { name: 'Upper', exercises: [] };
+  return { id, scheduledDate: date, dueDate: date, workout, status: 'completed' };
+}
 
 describe('MissionSession', () => {
   let store: MemoryMissionStore;
@@ -121,5 +127,137 @@ describe('MissionSession', () => {
     await session.startSet();
     expect(session.phase()).not.toBe('lifting');
     expect(session.sets().length).toBe(5);
+  });
+
+  it('awards one payout however often finish is asked', async () => {
+    await lift();
+    await Promise.all([session.finish(5000), session.finish(6000)]);
+    await session.finish(7000);
+    expect(session.mission()).toMatchObject({ status: 'completed', completedAt: 5000 });
+    expect(session.award()).toMatchObject({ xp: 55, gold: 2, multiplier: 1.1 });
+  });
+
+  it('reopens a completed mission with its original payout', async () => {
+    await lift();
+    await session.finish();
+    store.history = [completed(2, '2000-01-01')];
+    session = await open();
+    await session.finish();
+    await session.startSet();
+    expect(session.mission().status).toBe('completed');
+    expect(session.mission().phase).toBeUndefined();
+    expect(session.award()?.xp).toBe(55);
+  });
+
+  it('pays by the streak since the last missed mission', async () => {
+    store.history = [
+      completed(2, '2000-01-01'),
+      { ...completed(3, '2000-01-02'), status: 'missed' },
+      completed(4, '2000-01-03'),
+      completed(5, '2000-01-04'),
+    ];
+    await lift();
+    await session.finish();
+    expect(session.award()).toMatchObject({ xp: 65, multiplier: 1.3 });
+  });
+
+  it('does not finish without a logged set', async () => {
+    await session.finish();
+    expect(session.mission().status).toBe('active');
+    expect(session.award()).toBeUndefined();
+  });
+
+  it('returns a mission with no sets to pending, and can start it again', async () => {
+    await session.startSet();
+    await session.abandon();
+    expect(session.loaded()).toBe(false);
+    expect(store.saved!.mission.status).toBe('pending');
+    expect(store.saved!.mission.award).toBeUndefined();
+    session = await open();
+    expect(session.mission()).toMatchObject({ status: 'active', phase: 'ready' });
+  });
+
+  it('does not abandon a mission that has sets', async () => {
+    await lift();
+    await session.abandon();
+    expect(session.mission().status).toBe('active');
+  });
+
+  it('switches between sets and returns with the count and rest intact', async () => {
+    await lift(8, 75, 0);
+    await session.switchExercise(1);
+    expect(session.exerciseName()).toBe('Barbell row');
+    expect(session.mission()).toMatchObject({ phase: 'resting', restEndsAt: REST_MS });
+    session = await open(1000);
+    expect(session.exerciseName()).toBe('Barbell row');
+    await session.switchExercise(0);
+    expect(session.setNumber()).toBe(2);
+  });
+
+  it('does not switch while lifting', async () => {
+    await session.startSet();
+    await session.switchExercise(1);
+    expect(session.exerciseName()).toBe('Bench press');
+  });
+
+  it('wraps to the first unfinished exercise', async () => {
+    await session.switchExercise(1);
+    await lift();
+    await lift();
+    expect(session.exerciseName()).toBe('Bench press');
+    expect(session.allSetsLogged()).toBe(false);
+  });
+
+  it('does not let extra sets cover another exercise', async () => {
+    await session.switchExercise(1);
+    await lift();
+    await lift();
+    await session.switchExercise(1);
+    await lift();
+    expect(session.exerciseName()).toBe('Bench press');
+    await lift();
+    await lift();
+    expect(session.sets().length).toBe(5);
+    expect(session.allSetsLogged()).toBe(false);
+  });
+
+  /** Stores a 75 × 6 bench set from an earlier completed mission. */
+  async function benchedBefore() {
+    const set = { id: 100, missionId: 2, exerciseId: 1, reps: 6, weight: 75, loggedAt: 0 };
+    store.saved = { ...store.saved!, earlierSets: [{ ...set, unit: 'lb' }] };
+    session = await open();
+  }
+
+  it('pays one PR bonus per exercise, however many sets beat the record', async () => {
+    await benchedBefore();
+    await lift(6, 80);
+    await lift(6, 85);
+    await lift(6, 85);
+    await lift();
+    await lift();
+    expect(session.expectedGold()).toEqual({ percent: 100, completionGold: 10, prBonus: 5 });
+    await session.finish();
+    expect(session.award()?.gold).toBe(15);
+  });
+
+  it('pays no bonus for matching the record or setting a baseline', async () => {
+    await benchedBefore();
+    await lift(6, 75);
+    await session.switchExercise(1);
+    await lift(6, 200);
+    await session.finish();
+    expect(session.award()?.breakdown).toEqual({ percent: 40, completionGold: 4, prBonus: 0 });
+  });
+
+  it('leaves an older fixed payout as it was', async () => {
+    const award = { xp: 55, gold: 10, multiplier: 1.1 };
+    await lift();
+    store.saved = {
+      ...store.saved!,
+      mission: { ...store.saved!.mission, status: 'completed', award },
+    };
+    session = await open();
+    await session.finish();
+    expect(session.award()).toEqual(award);
   });
 });

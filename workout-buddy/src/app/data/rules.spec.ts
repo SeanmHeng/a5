@@ -1,5 +1,13 @@
 import { SetRecord } from './models';
-import { estimateOneRepMax, levelProgress, multiplier, payout, strengthRecord } from './rules';
+import {
+  earnsPr,
+  estimateOneRepMax,
+  levelProgress,
+  missionGold,
+  multiplier,
+  payout,
+  strengthRecord,
+} from './rules';
 
 let nextId = 1;
 
@@ -13,10 +21,40 @@ describe('multiplier and payout', () => {
   });
 
   it('pays the PRD examples', () => {
-    expect(payout(1)).toEqual({ xp: 55, gold: 10, multiplier: 1.1 });
-    expect(payout(5)).toEqual({ xp: 75, gold: 10, multiplier: 1.5 });
-    expect(payout(10)).toEqual({ xp: 100, gold: 10, multiplier: 2 });
-    expect(payout(11)).toEqual({ xp: 100, gold: 10, multiplier: 2 });
+    const full = missionGold(8, 8, 0);
+    expect(payout(1, full)).toMatchObject({ xp: 55, gold: 10, multiplier: 1.1 });
+    expect(payout(5, full)).toMatchObject({ xp: 75, gold: 10, multiplier: 1.5 });
+    expect(payout(10, full)).toMatchObject({ xp: 100, gold: 10, multiplier: 2 });
+    expect(payout(11, full)).toMatchObject({ xp: 100, gold: 10, multiplier: 2 });
+  });
+});
+
+describe('missionGold', () => {
+  it('scales completion gold by the share of planned sets', () => {
+    expect(missionGold(6, 8, 0)).toEqual({ percent: 75, completionGold: 8, prBonus: 0 });
+  });
+
+  it('pays at least 1', () => {
+    expect(missionGold(1, 30, 0).completionGold).toBe(1);
+  });
+
+  it('adds 5 per PR on top, unscaled', () => {
+    expect(payout(1, missionGold(8, 8, 1)).gold).toBe(15);
+    expect(payout(1, missionGold(4, 8, 2)).gold).toBe(15);
+  });
+});
+
+describe('earnsPr', () => {
+  it('gives a first scored session no PR', () => {
+    expect(earnsPr([], [set(1, 75, 6)])).toBe(false);
+    expect(earnsPr([set(1, 0, 8)], [set(2, 75, 6)])).toBe(false);
+  });
+
+  it('needs a strictly better estimate than every earlier session', () => {
+    const earlier = [set(1, 75, 6), set(2, 80, 6)];
+    expect(earnsPr(earlier, [set(3, 80, 6)])).toBe(false);
+    expect(earnsPr(earlier, [set(3, 78, 6)])).toBe(false);
+    expect(earnsPr(earlier, [set(3, 85, 6)])).toBe(true);
   });
 });
 

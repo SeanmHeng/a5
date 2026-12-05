@@ -1,7 +1,8 @@
-import { Award, SetRecord } from './models';
+import { Award, GoldBreakdown, Mission, SetRecord } from './models';
 
 const BASE_XP = 50;
-const MISSION_GOLD = 10;
+const FULL_COMPLETION_GOLD = 10;
+const PR_BONUS = 5;
 export const XP_PER_LEVEL = 100;
 export const MAX_SCORED_REPS = 10;
 
@@ -10,10 +11,35 @@ export function multiplier(streak: number): number {
   return Math.min(20, 10 + streak) / 10;
 }
 
+/** `countedSets` caps each exercise at its planned sets. `prs` is the exercises that set a PR. */
+export function missionGold(countedSets: number, plannedSets: number, prs: number): GoldBreakdown {
+  const share = countedSets / plannedSets;
+  return {
+    percent: Math.round(100 * share),
+    completionGold: Math.max(1, Math.round(FULL_COMPLETION_GOLD * share)),
+    prBonus: PR_BONUS * prs,
+  };
+}
+
 /** `streak` includes the mission being completed. */
-export function payout(streak: number): Award {
+export function payout(streak: number, gold: GoldBreakdown): Award {
   const bonus = multiplier(streak);
-  return { xp: Math.round(BASE_XP * bonus), gold: MISSION_GOLD, multiplier: bonus };
+  return {
+    xp: Math.round(BASE_XP * bonus),
+    gold: gold.completionGold + gold.prBonus,
+    multiplier: bonus,
+    breakdown: gold,
+  };
+}
+
+/** Completed missions in a row, in due-date order. Only a missed mission breaks the run. */
+export function streak(missions: Mission[]): number {
+  return [...missions]
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .reduce((run, { status }) => {
+      if (status === 'missed') return 0;
+      return status === 'completed' ? run + 1 : run;
+    }, 0);
 }
 
 export interface LevelProgress {
@@ -73,4 +99,14 @@ export function strengthRecord(sets: SetRecord[]): StrengthRecord | null {
     gain: best.estimate - baseline.estimate,
     stamp: best.set.missionId === firstSession ? 'Baseline' : 'PR',
   };
+}
+
+/**
+ * Whether a session beats the best estimate from earlier completed sessions of one exercise.
+ * With nothing scored earlier, the session is a baseline, not a PR.
+ */
+export function earnsPr(earlier: SetRecord[], session: SetRecord[]): boolean {
+  const record = strengthRecord(earlier);
+  if (!record) return false;
+  return session.some((s) => (estimateOneRepMax(s.weight, s.reps) ?? 0) > record.best.estimate);
 }

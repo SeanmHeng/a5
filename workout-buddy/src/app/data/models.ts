@@ -47,10 +47,20 @@ export interface PlanVersion {
 export type MissionStatus = 'pending' | 'active' | 'completed' | 'missed';
 export type MissionPhase = 'ready' | 'lifting' | 'resting';
 
+export interface GoldBreakdown {
+  /** Planned sets logged, as a whole percentage. */
+  percent: number;
+  completionGold: number;
+  prBonus: number;
+}
+
 export interface Award {
   xp: number;
+  /** Completion gold plus PR bonus. */
   gold: number;
   multiplier: number;
+  /** Missing on missions completed while gold was a fixed amount. */
+  breakdown?: GoldBreakdown;
 }
 
 /** A dated workout. Stored only once it is opened, moved, started, or resolved. */

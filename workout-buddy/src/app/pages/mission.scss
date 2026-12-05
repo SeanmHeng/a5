@@ -41,3 +41,50 @@ button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
+
+.exercises {
+  padding: 0;
+  list-style: none;
+}
+
+.exit {
+  margin-top: 1.5rem;
+}
+
+[role='group'] button,
+.exercises button,
+.exit button {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  font-size: 1rem;
+}
+
+button[aria-current='true'] {
+  border: 3px solid;
+}
+
+.result {
+  padding: 1rem;
+  border: 2px solid;
+}
+
+.gold {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+.gold dd {
+  margin: 0;
+}
+
+.stamp {
+  display: inline-block;
+  padding: 0.25rem 0.75rem;
+  border: 4px double #a40000;
+  color: #a40000;
+  font-size: 1.5rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}

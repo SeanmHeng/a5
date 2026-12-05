@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { MemoryMissionStore } from '../mission/memory-mission-store';
 import { MissionStore } from '../mission/mission-store';
 import { MissionPage, TAP_GUARD_MS } from './mission';
@@ -11,7 +12,9 @@ describe('MissionPage', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
     store = new MemoryMissionStore();
-    TestBed.configureTestingModule({ providers: [{ provide: MissionStore, useValue: store }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: MissionStore, useValue: store }],
+    });
     fixture = TestBed.createComponent(MissionPage);
     page = fixture.nativeElement;
     await wait(0);
@@ -92,6 +95,113 @@ describe('MissionPage', () => {
     expect(store.saved!.sets.length).toBe(1);
     expect(store.saved!.mission.phase).toBe('resting');
     expect(button().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  const buttonNamed = (name: string) =>
+    [...page.querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!;
+
+  async function tap(name: string) {
+    buttonNamed(name).click();
+    await wait(TAP_GUARD_MS);
+  }
+
+  async function logOneSet() {
+    await press();
+    enter('8', '75');
+    await press();
+  }
+
+  it('confirms Finish early with the set counts, then shows the result', async () => {
+    expect(buttonNamed('Finish early')).toBeUndefined();
+    await logOneSet();
+    await tap('Finish early');
+    expect(page.textContent).toContain("You've logged 1 of 5 planned");
+    expect(page.textContent).toContain('Finishing now pays 2 gold');
+    expect(store.saved!.mission.status).toBe('active');
+
+    await tap('Finish mission');
+    expect(page.querySelector('.stamp')?.textContent).toBe('Mission complete');
+    expect(page.querySelector('.result')?.textContent).toContain('Buddy 1 earned 55 XP at 1.1×.');
+    expect([...page.querySelectorAll('.gold dd')].map((d) => d.textContent)).toEqual([
+      '20%',
+      '2',
+      '0',
+      '2',
+    ]);
+    expect(page.querySelector('.result a')?.getAttribute('href')).toBe('/record');
+  });
+
+  it('can back out of Finish early', async () => {
+    await logOneSet();
+    await tap('Finish early');
+    await tap('Keep training');
+    expect(buttonNamed('Finish mission')).toBeUndefined();
+    expect(store.saved!.mission.status).toBe('active');
+  });
+
+  it('offers Finish mission straight after the final set', async () => {
+    for (let i = 0; i < 5; i++) {
+      await logOneSet();
+    }
+    await tap('Finish mission');
+    expect(page.querySelector('.result')?.textContent).toContain('5 of 5 planned sets logged.');
+  });
+
+  it('offers Retry on Finish when completing fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await logOneSet();
+    await tap('Finish early');
+    store.failing = true;
+    await tap('Finish mission');
+    expect(page.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button().textContent?.trim()).toBe('Start next set');
+
+    store.failing = false;
+    await tap('Retry');
+    expect(store.saved!.mission.status).toBe('completed');
+  });
+
+  it('ends a session with no sets and returns to Today', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await tap('End session');
+    expect(store.saved!.mission.status).toBe('pending');
+    expect(store.saved!.mission.award).toBeUndefined();
+    expect(navigate).toHaveBeenCalledWith('/today');
+  });
+
+  const exercise = (name: string) =>
+    [...page.querySelectorAll<HTMLButtonElement>('.exercises button')].find((b) =>
+      b.textContent?.includes(name),
+    )!;
+
+  async function choose(name: string) {
+    exercise(name).click();
+    await wait(TAP_GUARD_MS);
+  }
+
+  it('warns before leaving a partly done exercise', async () => {
+    await logOneSet();
+    await choose('Barbell row');
+    expect(page.textContent).toContain('sets for Bench press (1');
+    await tap('Stay');
+    expect(store.saved!.mission.exerciseIndex).toBe(0);
+
+    await choose('Barbell row');
+    await tap('Switch');
+    expect(store.saved!.mission.exerciseIndex).toBe(1);
+    expect(store.saved!.sets.length).toBe(1);
+    expect(input('reps').value).toBe('');
+
+    await choose('Bench press');
+    expect(buttonNamed('Switch')).toBeUndefined();
+    expect(page.textContent).toContain('Set 2 of 3');
+    expect(input('reps').value).toBe('8');
+  });
+
+  it('switches from an untouched exercise without a warning', async () => {
+    await choose('Barbell row');
+    expect(buttonNamed('Switch')).toBeUndefined();
+    expect(store.saved!.mission.exerciseIndex).toBe(1);
   });
 
   it('keeps the entry and offers Retry when a save fails', async () => {
