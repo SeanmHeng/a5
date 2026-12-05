@@ -1,0 +1,54 @@
+<h1>Today</h1>
+
+@if (!ready()) {
+  @if (failed()) {
+    <p role="alert" class="error">Couldn't open Today.</p>
+    <button type="button" (click)="load()">Retry</button>
+  } @else {
+    <p>Loading…</p>
+  }
+} @else {
+  <div class="buddy">
+    <app-buddy-portrait [buddy]="session.equippedBuddy()" />
+    <p>{{ buddyName() }}</p>
+  </div>
+
+  <dl>
+    <dt>Streak</dt>
+    <dd class="streak">{{ session.streak() }}</dd>
+    <dt>Multiplier</dt>
+    <dd class="multiplier">{{ session.multiplier() | number: '1.1-1' }}×</dd>
+  </dl>
+
+  @if (workout(); as workout) {
+    <h2>{{ workout.name }}</h2>
+    <ul>
+      @for (exercise of workout.exercises; track exercise.exerciseId) {
+        <li>
+          {{ session.exerciseNameFor(exercise.exerciseId) }}: {{ exercise.sets }}
+          {{ exercise.sets === 1 ? 'set' : 'sets' }}
+        </li>
+      }
+    </ul>
+
+    @if (session.loaded() && session.mission().status === 'completed') {
+      <p><strong>Mission complete</strong></p>
+      <a routerLink="/mission">View result</a>
+    } @else if (session.loaded()) {
+      <p><strong>Mission in progress</strong></p>
+      <a routerLink="/mission">Resume mission</a>
+    } @else {
+      @if (failed()) {
+        <p role="alert" class="error">Couldn't start your mission.</p>
+      }
+      <button type="button" [attr.aria-disabled]="busy()" (click)="embark()">
+        {{ failed() ? 'Retry' : 'Embark on mission' }}
+      </button>
+    }
+  } @else {
+    <h2>Rest day</h2>
+    @if (nextDay(); as next) {
+      <p>Next workout: {{ next.name }} on {{ next.date | date: 'EEEE, MMMM d' }}.</p>
+    }
+  }
+}

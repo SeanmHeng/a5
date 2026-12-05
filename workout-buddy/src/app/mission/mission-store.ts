@@ -27,6 +27,11 @@ export class MissionStore {
     });
   }
 
+  /** Every stored mission. */
+  history(): Promise<Mission[]> {
+    return db.missions.toArray();
+  }
+
   /**
    * Applies a change to what is saved now, so a stale or repeated request can't apply twice.
    * `history` is every stored mission.

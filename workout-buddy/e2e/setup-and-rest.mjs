@@ -16,7 +16,7 @@ import {
 /** Empties tables in the app's database, then edits plans if asked. */
 const clear = (tables, restDays = false) =>
   run(
-    `new Promise((res) => { const open = indexedDB.open('workout-buddy'); open.onsuccess = () => { const db = open.result; const tx = db.transaction(${JSON.stringify([...tables, 'plans'])}, 'readwrite'); ${JSON.stringify(tables)}.forEach((n) => tx.objectStore(n).clear()); if (${restDays}) { const plans = tx.objectStore('plans'); plans.getAll().onsuccess = (e) => { const p = e.target.result[0]; p.week = p.week.map(() => null); plans.put(p); }; } tx.oncomplete = () => { db.close(); res(); }; }; })`,
+    `new Promise((res) => { const open = indexedDB.open('workout-buddy'); open.onsuccess = () => { const db = open.result; const tx = db.transaction(${JSON.stringify([...tables, 'plans'])}, 'readwrite'); ${JSON.stringify(tables)}.forEach((n) => tx.objectStore(n).clear()); if (${restDays}) { const plans = tx.objectStore('plans'); plans.getAll().onsuccess = (e) => { const p = e.target.result[0]; p.week[(new Date().getDay() + 6) % 7] = null; plans.put(p); }; } tx.oncomplete = () => { db.close(); res(); }; }; })`,
   );
 const timer = () => run('document.querySelector("[role=timer]")?.textContent.trim() ?? null');
 async function logOne() {
@@ -64,7 +64,11 @@ await browse(async () => {
 
   await go('/mission');
   check('opening Mission starts nothing', (await store('missions')).length === 0);
+  await go('/today');
+  check('Today lists the workout', (await text()).includes('Bench press: 2 sets'), await text());
+  check('no horizontal scroll on Today', (await overflow()) <= 0);
   await click('Embark on mission');
+  check('Embark opens Mission', (await path()) === '/mission', await path());
   check(
     'mission shows saved buddy and unit',
     /Buddy 2/.test(await text()) && /Weight \(kg\)/.test(await text()),
@@ -90,7 +94,7 @@ await browse(async () => {
 
   // Start again, to see the 1:00 exercise count down.
   await clear(['missions', 'sets']);
-  await go('/mission');
+  await go('/today');
   await click('Embark on mission');
   await run('[...document.querySelectorAll(".exercises button")][1].click()');
   await sleep(700);
@@ -99,6 +103,15 @@ await browse(async () => {
   check('row rests from 1:00', /^(1:00|0:5\d)$/.test(row), row);
 
   await clear(['missions', 'sets'], true);
+  await go('/today');
+  const rest = await text();
+  check(
+    'rest day shows the next workout',
+    /Rest day[\s\S]*Next workout: Upper on \w+day/.test(rest),
+    rest,
+  );
+  check('rest day offers no Embark', !rest.includes('Embark'));
+  check('no horizontal scroll on a rest day', (await overflow()) <= 0);
   await go('/mission');
-  check('rest day starts no mission', (await text()).includes("It's a rest day"), await text());
+  check('rest day starts no mission', (await store('missions')).length === 0);
 });

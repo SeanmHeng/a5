@@ -1,8 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { buddyName } from '../data/buddies';
 import { today, weekdayIndex } from '../data/dates';
-import { Mission, Unit, Workout } from '../data/models';
+import { BuddyId, Mission, Unit, Workout } from '../data/models';
+import { nextWorkout } from '../data/plan';
 import { PlayerStore } from '../data/player-store';
+import { multiplier, streak } from '../data/rules';
 import * as machine from './mission-machine';
 import { SavedSession } from './mission-machine';
 import { MissionStore } from './mission-store';
@@ -21,8 +23,16 @@ export class MissionSession {
   private readonly todays = signal<Workout | null | undefined>(undefined);
   /** The workout planned for today, from the split. */
   readonly todaysWorkout = this.todays.asReadonly();
-  /** Nothing to resume or show, and nothing planned today: a rest day. */
-  readonly nothingDue = computed(() => !this.loaded() && this.todays() === null);
+  /** Loaded, with no mission to resume or show. */
+  readonly noMission = computed(() => !this.loaded() && this.todays() !== undefined);
+  private readonly equipped = signal<BuddyId>('buddy-1');
+  readonly equippedBuddy = this.equipped.asReadonly();
+  private readonly run = signal(0);
+  readonly streak = this.run.asReadonly();
+  readonly multiplier = computed(() => multiplier(this.run()));
+  private readonly upcoming = signal<ReturnType<typeof nextWorkout>>(undefined);
+  /** The next training day after today. */
+  readonly nextWorkout = this.upcoming.asReadonly();
 
   private readonly saved = signal<SavedSession | null>(null);
   readonly loaded = computed(() => this.saved() !== null);
@@ -85,8 +95,12 @@ export class MissionSession {
     this.names.set(new Map(exercises.map((e) => [e.id, e.name])));
     const planned = plan?.week[weekdayIndex(date)] ?? null;
     const buddyId = profile.equippedBuddyId;
+    const session = await this.store.open(date, start ? { buddyId, planned } : undefined);
+    this.run.set(streak(await this.store.history()));
+    this.equipped.set(buddyId);
+    this.upcoming.set(plan && nextWorkout(plan.week, date));
     this.todays.set(planned);
-    this.saved.set(await this.store.open(date, start ? { buddyId, planned } : undefined));
+    this.saved.set(session);
     this.tick(now);
   }
 

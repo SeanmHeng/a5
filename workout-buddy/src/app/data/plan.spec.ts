@@ -1,4 +1,4 @@
-import { buildPlan, presetsFromPlans } from './plan';
+import { buildPlan, nextWorkout, presetsFromPlans } from './plan';
 
 const exercise = (name: string, restSeconds = 90) => ({ name, sets: 3, restSeconds });
 
@@ -25,6 +25,18 @@ describe('buildPlan', () => {
     expect(week[3]).toEqual(week[0]);
     expect(week[0]!.exercises[0]).not.toBe(week[3]!.exercises[0]);
     expect(week[1]).toBeNull();
+  });
+});
+
+describe('nextWorkout', () => {
+  const day = { presetId: 1, name: 'Upper', exercises: [] };
+
+  it('looks past today, across the week and year boundary', () => {
+    // 2026-12-31 is a Thursday; only Thursday trains, so the next is a week on.
+    const week = [null, null, null, day, null, null, null];
+    expect(nextWorkout(week, '2026-12-31')).toEqual({ date: '2027-01-07', name: 'Upper' });
+    expect(nextWorkout(week, '2026-12-30')).toEqual({ date: '2026-12-31', name: 'Upper' });
+    expect(nextWorkout(Array(7).fill(null), '2026-12-31')).toBeUndefined();
   });
 });
 

@@ -1,20 +1,13 @@
 <h1>Mission</h1>
 
-@if (session.nothingDue()) {
-  <p>No mission today. It's a rest day.</p>
+@if (!session.loaded() && failed()) {
+  <p role="alert" class="error">Couldn't open your mission.</p>
+  <button type="button" (click)="load()">Retry</button>
+} @else if (session.noMission()) {
+  <p>No mission in progress. Embark from Today.</p>
   <a routerLink="/today">Back to Today</a>
 } @else if (!session.loaded()) {
-  @if (failed()) {
-    <p role="alert" class="error">Couldn't open your mission.</p>
-    <button type="button" (click)="load()">Retry</button>
-  } @else if (session.todaysWorkout(); as workout) {
-    <p>Today's workout: {{ workout.name }}</p>
-    <button type="button" [attr.aria-disabled]="busy()" (click)="load(true)">
-      Embark on mission
-    </button>
-  } @else {
-    <p>Loading your mission…</p>
-  }
+  <p>Loading your mission…</p>
 } @else {
   <p>{{ session.mission().workout.name }} with {{ session.buddyName() }}</p>
 

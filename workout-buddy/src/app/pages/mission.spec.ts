@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { setUpPlayer } from '../data/memory-player-store';
 import { PlayerStore } from '../data/player-store';
 import { MemoryMissionStore } from '../mission/memory-mission-store';
+import { MissionSession } from '../mission/mission-session';
 import { MissionStore } from '../mission/mission-store';
 import { MissionPage, TAP_GUARD_MS } from './mission';
 
@@ -21,12 +22,10 @@ describe('MissionPage', () => {
         { provide: PlayerStore, useValue: setUpPlayer() },
       ],
     });
+    // Embarked on from Today.
+    await TestBed.inject(MissionSession).start();
     fixture = TestBed.createComponent(MissionPage);
     page = fixture.nativeElement;
-    await wait(0);
-    expect(store.saved).toBeUndefined();
-    expect(page.textContent).toContain("Today's workout: Upper");
-    button().click(); // Embark on mission
     await wait(0);
   });
 

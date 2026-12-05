@@ -102,7 +102,7 @@ await browse(async () => {
   await run(
     `new Promise((res, rej) => { const o = indexedDB.open('workout-buddy', 10); o.onupgradeneeded = () => { const db = o.result; const make = (n, keyPath, auto, ix = []) => { const s = db.createObjectStore(n, { keyPath, autoIncrement: auto }); ix.forEach(([i, unique]) => s.createIndex(i, i, { unique })); }; make('profile','id'); make('exercises','id',true,[['nameKey',true]]); make('plans','effectiveFrom'); make('missions','id',true,[['scheduledDate',true],['dueDate',false],['status',false]]); make('sets','id',true,[['missionId',false],['exerciseId',false]]); make('buddies','buddyId'); make('purchases','itemId'); }; o.onsuccess = () => { const db = o.result; const tx = db.transaction(['profile','exercises','plans'], 'readwrite'); tx.objectStore('profile').add({ id: 'player', unit: 'lb', equippedBuddyId: 'buddy-1', trackingStart: '2026-12-01' }); tx.objectStore('exercises').add({ id: 1, name: 'Squat', nameKey: 'squat' }); const day = { name: 'Legs', exercises: [{ exerciseId: 1, sets: 3, restSeconds: 120 }] }; tx.objectStore('plans').add({ effectiveFrom: '2026-12-01', week: Array(7).fill(day) }); tx.oncomplete = () => { db.close(); res(); }; tx.onerror = () => rej(tx.error); }; })`,
   );
-  await go('/mission');
+  await go('/today');
   const oldPresets = await store('presets');
   const oldPlan = (await store('plans'))[0];
   check(

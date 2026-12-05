@@ -44,7 +44,7 @@ describe('MissionSession', () => {
     store = new MemoryMissionStore();
     session = await open();
     expect(session.loaded()).toBe(false);
-    expect(session.nothingDue()).toBe(false);
+    expect(session.noMission()).toBe(true);
     expect(session.todaysWorkout()?.name).toBe('Upper');
     expect(store.saved).toBeUndefined();
   });
@@ -88,7 +88,7 @@ describe('MissionSession', () => {
     players.player!.plan = { effectiveFrom: '2000-01-01', week: Array(7).fill(null) };
     store = new MemoryMissionStore();
     session = await open(0, true);
-    expect(session.nothingDue()).toBe(true);
+    expect(session.todaysWorkout()).toBeNull();
     expect(session.loaded()).toBe(false);
     expect(store.saved).toBeUndefined();
   });
@@ -194,7 +194,7 @@ describe('MissionSession', () => {
   it('reopens a completed mission with its original payout', async () => {
     await lift();
     await session.finish();
-    store.history = [completed(2, '2000-01-01')];
+    store.earlier = [completed(2, '2000-01-01')];
     session = await open();
     await session.finish();
     await session.startSet();
@@ -204,7 +204,7 @@ describe('MissionSession', () => {
   });
 
   it('pays by the streak since the last missed mission', async () => {
-    store.history = [
+    store.earlier = [
       completed(2, '2000-01-01'),
       { ...completed(3, '2000-01-02'), status: 'missed' },
       completed(4, '2000-01-03'),

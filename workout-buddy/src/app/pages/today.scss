@@ -1,0 +1,43 @@
+:host {
+  display: block;
+  max-width: 24rem;
+  overflow-wrap: anywhere;
+}
+
+.buddy {
+  text-align: center;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+dd {
+  margin: 0;
+  font-weight: bold;
+}
+
+button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 1rem;
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+a {
+  display: inline-block;
+  padding: 0.5rem 0;
+}
+
+.error {
+  color: #a40000;
+}

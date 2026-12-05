@@ -80,11 +80,8 @@ export class MissionPage {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  /** Resumes or shows today's mission. With `start`, begins today's planned one. */
-  protected async load(start = false): Promise<void> {
-    if (this.busy()) return;
-    const open = () => (start ? this.session.start() : this.session.load());
-    if (await this.attempt('load', open)) {
+  protected async load(): Promise<void> {
+    if (await this.attempt('load', () => this.session.load())) {
       this.tick();
       this.prefill();
       this.busy.set(false);

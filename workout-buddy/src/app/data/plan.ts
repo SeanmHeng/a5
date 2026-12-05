@@ -1,4 +1,5 @@
-import { Exercise, PlanDay, PlanVersion, Preset, Workout } from './models';
+import { addDays, weekdayIndex } from './dates';
+import { Exercise, LocalDate, PlanDay, PlanVersion, Preset, Workout } from './models';
 
 export const DEFAULT_REST_SECONDS = 90;
 export const MIN_REST_SECONDS = 15;
@@ -21,6 +22,17 @@ export type DraftWeek = (number | null)[];
 /** Names with the same key are the same name. */
 export function nameKey(name: string): string {
   return name.trim().toLowerCase();
+}
+
+/** The first training day after `date`, within a week of it. */
+export function nextWorkout(week: PlanVersion['week'], date: LocalDate) {
+  // shortcut: reads one plan version; once plans can be edited (step 10), a later one may apply.
+  for (let ahead = 1; ahead <= 7; ahead++) {
+    const day = addDays(date, ahead);
+    const workout = week[weekdayIndex(day)];
+    if (workout) return { date: day, name: workout.name };
+  }
+  return undefined;
 }
 
 function dayFor({ id, name, exercises }: Preset): PlanDay {

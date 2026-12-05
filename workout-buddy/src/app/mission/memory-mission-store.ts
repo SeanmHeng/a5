@@ -3,10 +3,10 @@ import { activate, Change, newMission, SavedSession } from './mission-machine';
 import { MissionStore } from './mission-store';
 
 /** Test stand-in for IndexedDB. Set `failing` to make saves reject. */
-export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'change'> {
+export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'history' | 'change'> {
   saved?: SavedSession;
   /** Other stored missions. */
-  history: Mission[] = [];
+  earlier: Mission[] = [];
   failing = false;
 
   async open(
@@ -23,13 +23,18 @@ export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'change'>
     return this.saved?.mission.status === 'pending' ? null : (this.saved ?? null);
   }
 
+  async history(): Promise<Mission[]> {
+    this.check();
+    return this.saved ? [...this.earlier, this.saved.mission] : this.earlier;
+  }
+
   async change(
     _: number,
     apply: (saved: SavedSession, history: Mission[]) => Change | null,
   ): Promise<SavedSession> {
     this.check();
     const saved = this.saved!;
-    const change = apply(saved, [...this.history, saved.mission]);
+    const change = apply(saved, [...this.earlier, saved.mission]);
     if (change) {
       const { mission, newSet } = change;
       const sets = newSet ? [...saved.sets, { ...newSet, id: saved.sets.length + 1 }] : saved.sets;

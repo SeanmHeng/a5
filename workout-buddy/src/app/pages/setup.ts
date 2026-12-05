@@ -1,6 +1,7 @@
 import { afterNextRender, Component, ElementRef, inject, Injector, signal } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
 import { BUDDIES } from '../data/buddies';
 import { today } from '../data/dates';
 import { Unit } from '../data/models';
@@ -20,7 +21,7 @@ const UNITS: Unit[] = ['lb', 'kg'];
 
 @Component({
   selector: 'app-setup-page',
-  imports: [PresetEditor, ReactiveFormsModule, WeekPlanner],
+  imports: [BuddyPortrait, PresetEditor, ReactiveFormsModule, WeekPlanner],
   templateUrl: './setup.html',
   styleUrl: './setup.scss',
 })

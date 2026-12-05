@@ -44,35 +44,6 @@ button {
 .buddy {
   flex: 1;
   text-align: center;
-  --body: #f2b880;
-}
-
-.buddy.second {
-  --body: #9cc5e8;
-}
-
-svg {
-  display: block;
-  width: 100%;
-  max-width: 7rem;
-  margin: 0 auto 0.5rem;
-}
-
-.line,
-.body,
-.band {
-  fill: none;
-  stroke: #222;
-  stroke-width: 3;
-}
-
-.body {
-  fill: var(--body);
-}
-
-.band {
-  stroke: #a40000;
-  stroke-width: 4;
 }
 
 .unit {
