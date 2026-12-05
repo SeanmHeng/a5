@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  max-width: 24rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+input,
+button {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+input {
+  padding: 0.5rem;
+  font-size: 1.5rem;
+}
+
+.error {
+  margin: 0.25rem 0 0.75rem;
+  min-height: 1.25rem;
+  color: #a40000;
+}
+
+button {
+  padding: 1rem;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+[role='timer'] {
+  margin-left: 0.5rem;
+  font-size: 1.5rem;
+}
