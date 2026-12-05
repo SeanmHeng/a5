@@ -1,0 +1,50 @@
+:host {
+  display: block;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0 0 1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+input:not([type='radio']),
+button {
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+
+input:not([type='radio']) {
+  padding: 0.5rem;
+  font-size: 1.25rem;
+}
+
+button {
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+}
+
+.error {
+  margin: 0.25rem 0 0.5rem;
+  min-height: 1.25rem;
+  color: #a40000;
+}
+
+.editor {
+  margin-bottom: 1rem;
+}
+
+.rest-title {
+  margin: 0 0 0.25rem;
+}
+
+.rest {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}

@@ -1,0 +1,126 @@
+@let fields = preset().controls;
+@let exercises = fields.exercises.controls;
+@let badTitle = showErrors() && (fields.name.invalid || nameTaken());
+
+<div class="editor">
+  <label for="preset-name">Preset name</label>
+  <input
+    id="preset-name"
+    type="text"
+    autocomplete="off"
+    [formControl]="fields.name"
+    [attr.aria-invalid]="badTitle"
+    [attr.data-invalid]="badTitle"
+    aria-describedby="preset-error"
+  />
+  <p id="preset-error" class="error">
+    @if (showErrors() && fields.name.invalid) {
+      Name this preset.
+    } @else if (badTitle) {
+      Another preset already has this name.
+    } @else if (showErrors() && preset().hasError('empty')) {
+      Add an exercise, or remove this preset.
+    } @else if (showErrors() && preset().hasError('repeated')) {
+      Each exercise can be listed once per preset. Add its sets to one entry.
+    }
+  </p>
+
+  @for (exercise of exercises; track exercise; let i = $index) {
+    @let row = exercise.controls;
+    @let repeated = repeats(exercises).includes(i);
+    @let badName = showErrors() && (row.name.invalid || repeated);
+    @let badSets = showErrors() && row.sets.invalid;
+    @let badRest = showErrors() && exercise.hasError('rest');
+    <fieldset class="exercise">
+      <legend>Exercise {{ i + 1 }}</legend>
+
+      <label [for]="'name-' + i">Name</label>
+      <input
+        [id]="'name-' + i"
+        class="name"
+        type="text"
+        list="exercise-names"
+        autocomplete="off"
+        [formControl]="row.name"
+        (focus)="suggest(exercise)"
+        [attr.aria-invalid]="badName"
+        [attr.data-invalid]="badName"
+        [attr.aria-describedby]="'name-error-' + i"
+      />
+      <p [id]="'name-error-' + i" class="error">
+        @if (showErrors() && row.name.invalid) {
+          Enter an exercise name.
+        } @else if (badName) {
+          Already listed above.
+        }
+      </p>
+
+      <label [for]="'sets-' + i">Sets</label>
+      <input
+        [id]="'sets-' + i"
+        class="sets"
+        type="number"
+        inputmode="numeric"
+        [formControl]="row.sets"
+        [attr.aria-invalid]="badSets"
+        [attr.data-invalid]="badSets"
+        [attr.aria-describedby]="'sets-error-' + i"
+      />
+      <p [id]="'sets-error-' + i" class="error">
+        @if (badSets) {
+          Enter a whole number of sets, 1 or more.
+        }
+      </p>
+
+      <p class="rest-title">Rest after each set</p>
+      <div class="rest">
+        <label>
+          Minutes
+          <input
+            class="minutes"
+            type="number"
+            inputmode="numeric"
+            [formControl]="row.minutes"
+            [attr.aria-invalid]="badRest"
+            [attr.data-invalid]="badRest"
+            [attr.aria-describedby]="'rest-error-' + i"
+          />
+        </label>
+        <label>
+          Seconds
+          <input
+            class="seconds"
+            type="number"
+            inputmode="numeric"
+            [formControl]="row.seconds"
+            [attr.aria-invalid]="badRest"
+            [attr.aria-describedby]="'rest-error-' + i"
+          />
+        </label>
+      </div>
+      <p [id]="'rest-error-' + i" class="error">
+        @if (badRest) {
+          Rest must be 0:15 to 10:00, with seconds from 0 to 59.
+        }
+      </p>
+
+      <button type="button" (click)="removeExercise(i, add)">Remove exercise {{ i + 1 }}</button>
+    </fieldset>
+  }
+
+  <button
+    #add
+    type="button"
+    [attr.data-invalid]="showErrors() && preset().hasError('empty')"
+    (click)="addExercise()"
+  >
+    Add exercise
+  </button>
+  <button type="button" (click)="remove.emit()">Remove preset</button>
+
+  <datalist id="exercise-names">
+    @for (name of suggestions(); track name) {
+      <option [value]="name"></option>
+    }
+  </datalist>
+</div>

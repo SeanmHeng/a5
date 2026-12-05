@@ -1,0 +1,121 @@
+<h1>Setup</h1>
+
+<form [formGroup]="form" novalidate>
+  <fieldset aria-describedby="buddy-error">
+    <legend>Pick your buddy</legend>
+    <p>Both earn rewards the same way.</p>
+    <div class="buddies">
+      @for (buddy of buddies; track buddy.id) {
+        @let missing = showErrors() && form.controls.buddyId.invalid;
+        <label class="buddy" [class.second]="buddy.id === 'buddy-2'">
+          <!-- Placeholder portrait in a lifting pose, until the shared sprite is drawn. -->
+          <svg viewBox="0 0 60 70" aria-hidden="true">
+            <path class="line" d="M6 10H54M6 3V17M54 3V17M15 10L24 36M45 10L36 36" />
+            <path class="line" d="M26 52L20 68M34 52L40 68" />
+            <rect class="body" x="21" y="33" width="18" height="21" rx="6" />
+            <circle class="body" cx="30" cy="22" r="10" />
+            @if (buddy.id === 'buddy-2') {
+              <path class="band" d="M20 19H40" />
+            }
+          </svg>
+          <input
+            type="radio"
+            name="buddy"
+            [value]="buddy.id"
+            [formControl]="form.controls.buddyId"
+            [attr.aria-invalid]="missing"
+            [attr.data-invalid]="missing"
+          />
+          {{ buddy.name }}
+        </label>
+      }
+    </div>
+    <p id="buddy-error" class="error">
+      @if (showErrors() && form.controls.buddyId.invalid) {
+        Pick a buddy.
+      }
+    </p>
+  </fieldset>
+
+  <fieldset aria-describedby="unit-error">
+    <legend>Weight unit</legend>
+    <p>Used for your whole profile.</p>
+    @for (unit of units; track unit) {
+      @let missing = showErrors() && form.controls.unit.invalid;
+      <label class="unit">
+        <input
+          type="radio"
+          name="unit"
+          [value]="unit"
+          [formControl]="form.controls.unit"
+          [attr.aria-invalid]="missing"
+          [attr.data-invalid]="missing"
+        />
+        {{ unit }}
+      </label>
+    }
+    <p id="unit-error" class="error">
+      @if (showErrors() && form.controls.unit.invalid) {
+        Choose lb or kg.
+      }
+    </p>
+  </fieldset>
+
+  <h2 id="presets-title">Workout presets</h2>
+  <p>Build each workout once, then put it on as many days as you like.</p>
+  <ul class="presets" aria-labelledby="presets-title">
+    @for (preset of presets.controls; track preset; let i = $index) {
+      <li>
+        <button
+          type="button"
+          class="preset"
+          [attr.aria-expanded]="openPreset() === preset"
+          (click)="toggle(preset)"
+        >
+          <strong>{{ label(preset, i) }}</strong>
+          <span>{{ summary(preset, i) }}</span>
+        </button>
+        @if (openPreset() === preset) {
+          <app-preset-editor
+            [preset]="preset"
+            [allPresets]="presets.controls"
+            [showErrors]="showErrors()"
+            [nameTaken]="takenNames(presets.controls).includes(i)"
+            (remove)="removePreset(i, addButton)"
+          />
+        }
+      </li>
+    }
+  </ul>
+  <button
+    #addButton
+    type="button"
+    [attr.data-invalid]="showErrors() && presets.length === 0"
+    (click)="addPreset()"
+  >
+    Add preset
+  </button>
+
+  <h2 id="week-title">Your week</h2>
+  <app-week-planner
+    aria-labelledby="week-title"
+    [presets]="presets.controls"
+    [week]="week.controls"
+    [invalid]="showErrors() && week.hasError('noTrainingDay')"
+  />
+
+  @if (showErrors() && presets.length === 0) {
+    <p role="alert" class="error">Add at least one workout preset.</p>
+  } @else if (showErrors() && week.hasError('noTrainingDay')) {
+    <p role="alert" class="error">Put a preset on at least one day.</p>
+  } @else if (showErrors() && form.invalid) {
+    <p role="alert" class="error">Fix the marked entries to save.</p>
+  }
+  @if (failed()) {
+    <p role="alert" class="error">Couldn't save. Your entries are still here.</p>
+  }
+  <!-- Not a submit button, so pressing Enter in a field can't finish setup early. -->
+  <button type="button" class="save" [attr.aria-disabled]="busy()" (click)="save()">
+    {{ failed() ? 'Retry' : 'Save and start' }}
+  </button>
+</form>

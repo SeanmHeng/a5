@@ -1,20 +1,30 @@
 <h1>Mission</h1>
 
-@if (!session.loaded()) {
+@if (session.nothingDue()) {
+  <p>No mission today. It's a rest day.</p>
+  <a routerLink="/today">Back to Today</a>
+} @else if (!session.loaded()) {
   @if (failed()) {
     <p role="alert" class="error">Couldn't open your mission.</p>
     <button type="button" (click)="load()">Retry</button>
+  } @else if (session.todaysWorkout(); as workout) {
+    <p>Today's workout: {{ workout.name }}</p>
+    <button type="button" [attr.aria-disabled]="busy()" (click)="load(true)">
+      Embark on mission
+    </button>
   } @else {
     <p>Loading your mission…</p>
   }
 } @else {
-  <p>{{ session.mission().workout.name }} with {{ session.buddyName }}</p>
+  <p>{{ session.mission().workout.name }} with {{ session.buddyName() }}</p>
 
   @if (session.award(); as award) {
     <section #result class="result" tabindex="-1" aria-labelledby="result-title">
       <h2 id="result-title">Result</h2>
       <p class="stamp">Mission complete</p>
-      <p>{{ session.buddyName }} earned {{ award.xp }} XP at {{ award.multiplier.toFixed(1) }}×.</p>
+      <p>
+        {{ session.buddyName() }} earned {{ award.xp }} XP at {{ award.multiplier.toFixed(1) }}×.
+      </p>
       <p>{{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.</p>
       @if (award.breakdown; as gold) {
         <dl class="gold">
@@ -71,7 +81,7 @@
         }
       </p>
 
-      <label for="weight">Weight ({{ session.unit }})</label>
+      <label for="weight">Weight ({{ session.unit() }})</label>
       <input
         id="weight"
         type="number"

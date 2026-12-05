@@ -1,24 +1,29 @@
 import { Injectable } from '@angular/core';
 import { db } from '../data/db';
-import { Mission } from '../data/models';
-import { activate, Change, SavedSession } from './mission-machine';
+import { BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { activate, Change, newMission, SavedSession } from './mission-machine';
 
 /** Saves the live mission in IndexedDB. Each method is one transaction. */
 @Injectable({ providedIn: 'root' })
 export class MissionStore {
   /**
-   * Resumes the active mission, since only one can be active. Otherwise opens the mission already
-   * stored for `fresh`'s date (starting it if pending), or saves `fresh`.
+   * Resumes the active mission, since only one can be active, or opens the started or finished one
+   * stored for `date`. Only with `start` does a pending or new mission for `date` begin. Returns
+   * `null` when there is nothing to show, as before starting or on a rest day.
    */
-  open(fresh: Omit<Mission, 'id'>): Promise<SavedSession> {
+  open(
+    date: LocalDate,
+    start?: { buddyId: BuddyId; planned: Workout | null },
+  ): Promise<SavedSession | null> {
     return db.transaction('rw', db.missions, db.sets, async () => {
       const active = await db.missions.where('status').equals('active').first();
       if (active) return this.read(active.id);
 
-      const dated = await db.missions.where('scheduledDate').equals(fresh.scheduledDate).first();
-      if (!dated) return this.read(await db.missions.add(fresh));
-      await db.missions.put(activate(dated, fresh));
-      return this.read(dated.id);
+      const dated = await db.missions.where('scheduledDate').equals(date).first();
+      if (dated && start) await db.missions.put(activate(dated, start.buddyId));
+      if (dated && (start || dated.status !== 'pending')) return this.read(dated.id);
+      if (dated || !start?.planned) return null;
+      return this.read(await db.missions.add(newMission(date, start.planned, start.buddyId)));
     });
   }
 

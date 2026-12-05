@@ -1,5 +1,5 @@
-import { Mission } from '../data/models';
-import { activate, Change, SavedSession } from './mission-machine';
+import { BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { activate, Change, newMission, SavedSession } from './mission-machine';
 import { MissionStore } from './mission-store';
 
 /** Test stand-in for IndexedDB. Set `failing` to make saves reject. */
@@ -9,11 +9,18 @@ export class MemoryMissionStore implements Pick<MissionStore, 'open' | 'change'>
   history: Mission[] = [];
   failing = false;
 
-  async open(fresh: Omit<Mission, 'id'>): Promise<SavedSession> {
+  async open(
+    date: LocalDate,
+    start?: { buddyId: BuddyId; planned: Workout | null },
+  ): Promise<SavedSession | null> {
     this.check();
-    this.saved ??= { mission: { ...fresh, id: 1 }, sets: [], earlierSets: [] };
-    this.saved = { ...this.saved, mission: activate(this.saved.mission, fresh) };
-    return this.saved;
+    if (start && this.saved) {
+      this.saved = { ...this.saved, mission: activate(this.saved.mission, start.buddyId) };
+    } else if (start?.planned) {
+      const mission = { ...newMission(date, start.planned, start.buddyId), id: 1 };
+      this.saved = { mission, sets: [], earlierSets: [] };
+    }
+    return this.saved?.mission.status === 'pending' ? null : (this.saved ?? null);
   }
 
   async change(

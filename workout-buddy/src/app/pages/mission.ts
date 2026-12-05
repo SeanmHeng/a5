@@ -18,10 +18,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { MissionPhase } from '../data/models';
 import { MissionSession } from '../mission/mission-session';
-
-function positiveWholeNumber({ value }: AbstractControl): ValidationErrors | null {
-  return Number.isInteger(value) && value > 0 ? null : { reps: true };
-}
+import { positiveWholeNumber } from '../setup/setup-form';
 
 function zeroOrMore({ value }: AbstractControl): ValidationErrors | null {
   return Number.isFinite(value) && value >= 0 ? null : { weight: true };
@@ -83,8 +80,11 @@ export class MissionPage {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
-  protected async load(): Promise<void> {
-    if (await this.attempt('load', () => this.session.load())) {
+  /** Resumes or shows today's mission. With `start`, begins today's planned one. */
+  protected async load(start = false): Promise<void> {
+    if (this.busy()) return;
+    const open = () => (start ? this.session.start() : this.session.load());
+    if (await this.attempt('load', open)) {
       this.tick();
       this.prefill();
       this.busy.set(false);
@@ -173,6 +173,7 @@ export class MissionPage {
   }
 
   private prefill(): void {
+    if (!this.session.loaded()) return;
     const last = this.session.lastSet();
     this.form.reset({ reps: last?.reps ?? null, weight: last?.weight ?? null });
   }

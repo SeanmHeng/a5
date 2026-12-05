@@ -30,6 +30,8 @@ export interface Exercise {
 export interface PlannedExercise {
   exerciseId: number;
   sets: number;
+  /** Rest taken after each of this exercise's sets in this workout. */
+  restSeconds: number;
 }
 
 export interface Workout {
@@ -37,11 +39,23 @@ export interface Workout {
   exercises: PlannedExercise[];
 }
 
+/** A named workout, built once and placed on any number of days. */
+export interface Preset extends Workout {
+  id: number;
+  /** The name trimmed and lowercased. Preset names are unique by this. */
+  nameKey: string;
+}
+
+/** A training day's own copy of a preset. */
+export interface PlanDay extends Workout {
+  presetId: number;
+}
+
 /** One version of the weekly split. It applies from `effectiveFrom` until a later version does. */
 export interface PlanVersion {
   effectiveFrom: LocalDate;
   /** Seven entries, Monday first. `null` is a rest day. */
-  week: (Workout | null)[];
+  week: (PlanDay | null)[];
 }
 
 export type MissionStatus = 'pending' | 'active' | 'completed' | 'missed';

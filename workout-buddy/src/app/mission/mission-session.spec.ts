@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+import { MemoryPlayerStore, setUpPlayer } from '../data/memory-player-store';
 import { Mission } from '../data/models';
+import { PlayerStore } from '../data/player-store';
 import { MemoryMissionStore } from './memory-mission-store';
-import { REST_MS } from './mission-machine';
 import { MissionSession } from './mission-session';
 import { MissionStore } from './mission-store';
+
+/** The rest after a Bench press set. */
+const REST_MS = 180_000;
 
 function completed(id: number, date: string): Mission {
   const workout = { name: 'Upper', exercises: [] };
@@ -12,20 +16,37 @@ function completed(id: number, date: string): Mission {
 
 describe('MissionSession', () => {
   let store: MemoryMissionStore;
+  let players: MemoryPlayerStore;
   let session: MissionSession;
 
-  /** A new session over the same store, as after a page refresh. */
-  async function open(now = 0): Promise<MissionSession> {
+  /** A new session over the same store, as after a page refresh. `start` taps Embark. */
+  async function open(now = 0, start = false): Promise<MissionSession> {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: MissionStore, useValue: store }] });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: MissionStore, useValue: store },
+        { provide: PlayerStore, useValue: players },
+      ],
+    });
     const opened = TestBed.inject(MissionSession);
     await opened.load(now);
+    if (start) await opened.start(now);
     return opened;
   }
 
   beforeEach(async () => {
     store = new MemoryMissionStore();
+    players = setUpPlayer();
+    session = await open(0, true);
+  });
+
+  it('opens without starting the mission planned today', async () => {
+    store = new MemoryMissionStore();
     session = await open();
+    expect(session.loaded()).toBe(false);
+    expect(session.nothingDue()).toBe(false);
+    expect(session.todaysWorkout()?.name).toBe('Upper');
+    expect(store.saved).toBeUndefined();
   });
 
   async function lift(reps = 8, weight = 75, now = 1000) {
@@ -37,6 +58,39 @@ describe('MissionSession', () => {
     expect(session.phase()).toBe('ready');
     expect(session.exerciseName()).toBe('Bench press');
     expect(session.setNumber()).toBe(1);
+  });
+
+  it('rests each exercise for its own time, and not after the final set', async () => {
+    const rests: (number | undefined)[] = [];
+    for (let i = 0; i < 5; i++) {
+      await lift(8, 75, 0);
+      rests.push(session.mission().restEndsAt);
+    }
+    // The last planned bench set still rests before the row.
+    expect(rests).toEqual([180_000, 180_000, 180_000, 60_000, undefined]);
+    expect(session.phase()).toBe('ready');
+  });
+
+  it('takes the unit and buddy from setup', async () => {
+    players.player!.profile = {
+      ...players.player!.profile,
+      unit: 'kg',
+      equippedBuddyId: 'buddy-2',
+    };
+    store = new MemoryMissionStore();
+    session = await open(0, true);
+    await lift();
+    expect(session.buddyName()).toBe('Buddy 2');
+    expect(session.sets()[0].unit).toBe('kg');
+  });
+
+  it('starts nothing on a rest day', async () => {
+    players.player!.plan = { effectiveFrom: '2000-01-01', week: Array(7).fill(null) };
+    store = new MemoryMissionStore();
+    session = await open(0, true);
+    expect(session.nothingDue()).toBe(true);
+    expect(session.loaded()).toBe(false);
+    expect(store.saved).toBeUndefined();
   });
 
   it('logs a set only while lifting', async () => {
@@ -174,6 +228,8 @@ describe('MissionSession', () => {
     expect(store.saved!.mission.status).toBe('pending');
     expect(store.saved!.mission.award).toBeUndefined();
     session = await open();
+    expect(session.loaded()).toBe(false);
+    await session.start();
     expect(session.mission()).toMatchObject({ status: 'active', phase: 'ready' });
   });
 

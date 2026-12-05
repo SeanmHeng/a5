@@ -1,39 +1,28 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { today } from '../data/dates';
-import { Mission, Unit } from '../data/models';
+import { buddyName } from '../data/buddies';
+import { today, weekdayIndex } from '../data/dates';
+import { Mission, Unit, Workout } from '../data/models';
+import { PlayerStore } from '../data/player-store';
 import * as machine from './mission-machine';
 import { SavedSession } from './mission-machine';
 import { MissionStore } from './mission-store';
-
-// Stand-ins until setup saves a real split and buddy.
-const EXERCISE_NAMES: Record<number, string> = { 1: 'Bench press', 2: 'Barbell row' };
-
-function hardcodedMission(): Omit<Mission, 'id'> {
-  const date = today();
-  return {
-    scheduledDate: date,
-    dueDate: date,
-    workout: {
-      name: 'Upper',
-      exercises: [
-        { exerciseId: 1, sets: 3 },
-        { exerciseId: 2, sets: 2 },
-      ],
-    },
-    status: 'active',
-    buddyId: 'buddy-1',
-    phase: 'ready',
-    exerciseIndex: 0,
-  };
-}
 
 /** The live mission: ready → lifting → resting → ready. Every change is saved before it shows. */
 @Injectable({ providedIn: 'root' })
 export class MissionSession {
   private readonly store = inject(MissionStore);
+  private readonly players = inject(PlayerStore);
 
-  readonly unit: Unit = 'lb';
-  readonly buddyName = 'Buddy 1';
+  private readonly unitChoice = signal<Unit>('lb');
+  /** The unit chosen at setup. */
+  readonly unit = this.unitChoice.asReadonly();
+  private readonly names = signal(new Map<number, string>());
+  /** `undefined` until loaded, `null` on a rest day. */
+  private readonly todays = signal<Workout | null | undefined>(undefined);
+  /** The workout planned for today, from the split. */
+  readonly todaysWorkout = this.todays.asReadonly();
+  /** Nothing to resume or show, and nothing planned today: a rest day. */
+  readonly nothingDue = computed(() => !this.loaded() && this.todays() === null);
 
   private readonly saved = signal<SavedSession | null>(null);
   readonly loaded = computed(() => this.saved() !== null);
@@ -42,6 +31,8 @@ export class MissionSession {
   readonly mission = computed(() => this.saved()!.mission);
   readonly sets = computed(() => this.saved()!.sets);
   readonly phase = computed(() => this.mission().phase!);
+  /** The buddy recorded when the mission started. */
+  readonly buddyName = computed(() => buddyName(this.mission().buddyId!));
   private readonly planned = computed(() => machine.plannedExercise(this.saved()!));
   readonly exerciseName = computed(() => this.exerciseNameFor(this.planned().exerciseId));
   readonly plannedSets = computed(() => this.planned().sets);
@@ -74,11 +65,28 @@ export class MissionSession {
   );
 
   exerciseNameFor(exerciseId: number): string {
-    return EXERCISE_NAMES[exerciseId];
+    return this.names().get(exerciseId)!;
   }
 
-  async load(now = Date.now()): Promise<void> {
-    this.saved.set(await this.store.open(hardcodedMission()));
+  /** Resumes the active mission or shows today's finished one. Starts nothing. */
+  load(now = Date.now()): Promise<void> {
+    return this.open(false, now);
+  }
+
+  /** Starts the mission planned for today, or resumes the active one. */
+  start(now = Date.now()): Promise<void> {
+    return this.open(true, now);
+  }
+
+  private async open(start: boolean, now: number): Promise<void> {
+    const date = today();
+    const { profile, exercises, plan } = await this.players.load(date);
+    this.unitChoice.set(profile.unit);
+    this.names.set(new Map(exercises.map((e) => [e.id, e.name])));
+    const planned = plan?.week[weekdayIndex(date)] ?? null;
+    const buddyId = profile.equippedBuddyId;
+    this.todays.set(planned);
+    this.saved.set(await this.store.open(date, start ? { buddyId, planned } : undefined));
     this.tick(now);
   }
 
@@ -87,7 +95,7 @@ export class MissionSession {
   }
 
   logSet(reps: number, weight: number, now = Date.now()): Promise<void> {
-    return this.save((saved) => machine.logSet(saved, { reps, weight, unit: this.unit }, now));
+    return this.save((saved) => machine.logSet(saved, { reps, weight, unit: this.unit() }, now));
   }
 
   switchExercise(exerciseIndex: number): Promise<void> {

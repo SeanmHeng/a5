@@ -1,0 +1,59 @@
+<div cdkDropListGroup>
+  @if (presets().length) {
+    <p>
+      Drag a tag onto a day, or choose from the day’s list. Days left on Rest day are rest days.
+    </p>
+  } @else {
+    <p>Add a preset to fill your week.</p>
+  }
+
+  <div #tags class="tags" cdkDropList cdkDropListSortingDisabled cdkDropListOrientation="mixed">
+    @for (preset of presets(); track preset) {
+      <!-- The tags are held at their height while one is away, so the days don't shift. -->
+      <span
+        class="tag"
+        cdkDrag
+        [cdkDragData]="preset"
+        (cdkDragStarted)="tags.style.minHeight = tags.offsetHeight + 'px'"
+        (cdkDragEnded)="tags.style.minHeight = ''"
+      >
+        {{ label(preset, $index) }}
+        <span class="tag placeholder" *cdkDragPlaceholder>{{ label(preset, $index) }}</span>
+      </span>
+    }
+  </div>
+
+  <ul>
+    @for (day of week(); track day; let d = $index) {
+      <li
+        class="day"
+        cdkDropList
+        cdkDropListSortingDisabled
+        (cdkDropListDropped)="drop($event, day)"
+      >
+        <label [for]="'day-' + d">{{ dayNames[d] }}</label>
+        <div class="choice">
+          <select
+            [id]="'day-' + d"
+            [formControl]="day"
+            [attr.aria-invalid]="invalid()"
+            [attr.data-invalid]="invalid() && d === 0"
+          >
+            <option [ngValue]="null">Rest day</option>
+            @for (preset of presets(); track preset) {
+              <option [ngValue]="preset">{{ label(preset, $index) }}</option>
+            }
+          </select>
+          <button
+            type="button"
+            [attr.aria-label]="'Clear ' + dayNames[d]"
+            [attr.aria-disabled]="!day.value"
+            (click)="day.setValue(null)"
+          >
+            Clear
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+</div>

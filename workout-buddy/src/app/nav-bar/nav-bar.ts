@@ -15,6 +15,5 @@ export class NavBar {
     { path: '/record', label: 'Strength Record' },
     { path: '/stats', label: 'Game Stats' },
     { path: '/profile', label: 'Profile' },
-    { path: '/setup', label: 'Setup' },
   ];
 }

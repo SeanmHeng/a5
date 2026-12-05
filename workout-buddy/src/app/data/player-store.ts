@@ -1,0 +1,57 @@
+import { Injectable } from '@angular/core';
+import { db } from './db';
+import { BuddyId, Exercise, LocalDate, PlanVersion, Profile, Unit } from './models';
+import { buildPlan, DraftWeek, DraftWorkout } from './plan';
+
+export interface SetupChoices {
+  buddyId: BuddyId;
+  unit: Unit;
+  presets: DraftWorkout[];
+  week: DraftWeek;
+}
+
+export interface Player {
+  profile: Profile;
+  exercises: Exercise[];
+  /** The weekly split in force on the requested date. */
+  plan?: PlanVersion;
+}
+
+/** The player's profile, exercises, presets and weekly split in IndexedDB. */
+@Injectable({ providedIn: 'root' })
+export class PlayerStore {
+  async isSetUp(): Promise<boolean> {
+    return (await db.profile.get('player')) !== undefined;
+  }
+
+  load(date: LocalDate): Promise<Player> {
+    return db.transaction('r', db.profile, db.exercises, db.plans, async () => {
+      const profile = await db.profile.get('player');
+      if (!profile) throw new Error('Setup is not finished');
+      const exercises = await db.exercises.toArray();
+      const plan = await db.plans.where('effectiveFrom').belowOrEqual(date).last();
+      return { profile, exercises, plan };
+    });
+  }
+
+  /**
+   * Saves first-launch setup in one transaction and begins tracking on `date`. Does nothing once a
+   * profile exists, so it can't overwrite a player.
+   */
+  completeSetup(
+    { buddyId, unit, presets, week }: SetupChoices,
+    date: LocalDate,
+    now: number,
+  ): Promise<void> {
+    const tables = [db.profile, db.exercises, db.presets, db.plans, db.buddies];
+    return db.transaction('rw', tables, async () => {
+      if (await this.isSetUp()) return;
+      const built = buildPlan(presets, week);
+      await db.exercises.bulkAdd(built.exercises);
+      await db.presets.bulkAdd(built.presets);
+      await db.plans.add({ effectiveFrom: date, week: built.week });
+      await db.buddies.add({ buddyId, claimedAt: now });
+      await db.profile.add({ id: 'player', unit, equippedBuddyId: buddyId, trackingStart: date });
+    });
+  }
+}

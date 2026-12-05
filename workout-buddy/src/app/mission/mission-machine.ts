@@ -1,9 +1,7 @@
-import { GoldBreakdown, Mission, SetRecord } from '../data/models';
+import { BuddyId, GoldBreakdown, LocalDate, Mission, SetRecord, Workout } from '../data/models';
 import { earnsPr, missionGold, payout, streak } from '../data/rules';
 
 // Pure rules for a live mission. Each change returns `null` when it doesn't apply.
-
-export const REST_MS = 90_000;
 
 export interface SavedSession {
   mission: Mission;
@@ -75,11 +73,21 @@ function nextUnfinished(session: SavedSession): number | undefined {
     .find((i) => loggedSets(session, i) < exercises[i].sets);
 }
 
-/** Starts a pending mission again from the top. Any other mission is returned as it is. */
-export function activate(mission: Mission, fresh: Omit<Mission, 'id'>): Mission {
+/** Starts a pending mission from the top. Any other mission is returned as it is. */
+export function activate<T extends Omit<Mission, 'id'>>(mission: T, buddyId: BuddyId): T {
   if (mission.status !== 'pending') return mission;
-  const { status, buddyId, phase, exerciseIndex } = fresh;
-  return { ...mission, status, buddyId, phase, exerciseIndex };
+  return { ...mission, status: 'active', buddyId, phase: 'ready', exerciseIndex: 0 };
+}
+
+/** A started mission for the workout planned on `date`. */
+export function newMission(date: LocalDate, workout: Workout, buddyId: BuddyId) {
+  const pending: Omit<Mission, 'id'> = {
+    scheduledDate: date,
+    dueDate: date,
+    workout,
+    status: 'pending',
+  };
+  return activate(pending, buddyId);
 }
 
 /** Starts from Ready, or ends a rest early. */
@@ -111,14 +119,16 @@ export function logSet(
   const newSet = { ...entry, missionId: mission.id, exerciseId: planned.exerciseId, loggedAt: now };
   const logged = { ...session, sets: [...session.sets, { ...newSet, id: 0 }] };
   const exerciseDone = setNumber(session) >= planned.sets;
+  // The mission's final set needs no rest: Finish mission is available at once.
+  const rest = !allSetsLogged(logged);
   return {
     mission: {
       ...mission,
       exerciseIndex: exerciseDone
         ? (nextUnfinished(logged) ?? mission.exerciseIndex)
         : mission.exerciseIndex,
-      phase: 'resting',
-      restEndsAt: now + REST_MS,
+      phase: rest ? 'resting' : 'ready',
+      restEndsAt: rest ? now + planned.restSeconds * 1000 : undefined,
     },
     newSet,
   };

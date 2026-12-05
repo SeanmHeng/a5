@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { setUpPlayer } from '../data/memory-player-store';
+import { PlayerStore } from '../data/player-store';
 import { MemoryMissionStore } from '../mission/memory-mission-store';
 import { MissionStore } from '../mission/mission-store';
 import { MissionPage, TAP_GUARD_MS } from './mission';
@@ -13,10 +15,18 @@ describe('MissionPage', () => {
     vi.useFakeTimers();
     store = new MemoryMissionStore();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: MissionStore, useValue: store }],
+      providers: [
+        provideRouter([]),
+        { provide: MissionStore, useValue: store },
+        { provide: PlayerStore, useValue: setUpPlayer() },
+      ],
     });
     fixture = TestBed.createComponent(MissionPage);
     page = fixture.nativeElement;
+    await wait(0);
+    expect(store.saved).toBeUndefined();
+    expect(page.textContent).toContain("Today's workout: Upper");
+    button().click(); // Embark on mission
     await wait(0);
   });
 
@@ -73,11 +83,11 @@ describe('MissionPage', () => {
     enter('8', '0');
     await press();
     expect(page.querySelector('.phase')?.textContent).toBe('Resting');
-    expect(page.querySelector('[role="timer"]')?.textContent).toBe('1:30');
+    expect(page.querySelector('[role="timer"]')?.textContent).toBe('3:00');
     expect(input('reps').value).toBe('8');
     expect(input('weight').value).toBe('0');
 
-    await wait(30_000);
+    await wait(120_000);
     expect(page.querySelector('[role="timer"]')?.textContent).toBe('1:00');
 
     await wait(60_000);
@@ -196,6 +206,15 @@ describe('MissionPage', () => {
     expect(buttonNamed('Switch')).toBeUndefined();
     expect(page.textContent).toContain('Set 2 of 3');
     expect(input('reps').value).toBe('8');
+  });
+
+  it('counts each exercise down from its own rest time', async () => {
+    await logOneSet();
+    expect(page.querySelector('[role="timer"]')?.textContent).toBe('3:00');
+    await choose('Barbell row');
+    await tap('Switch');
+    await logOneSet();
+    expect(page.querySelector('[role="timer"]')?.textContent).toBe('1:00');
   });
 
   it('switches from an untouched exercise without a warning', async () => {

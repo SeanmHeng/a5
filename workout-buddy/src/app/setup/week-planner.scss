@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.tag {
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid #222;
+  background: #fff3c4;
+  box-shadow: 3px 3px 0 #222;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  user-select: none;
+}
+
+.placeholder {
+  opacity: 0.4;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  position: relative;
+  padding: 0.375rem;
+  border-bottom: 1px solid #999;
+}
+
+/* Takes no room in the day, so dragging over one doesn't move the others. */
+.day .placeholder {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 70%;
+}
+
+.day.cdk-drop-list-dragging {
+  outline: 3px dashed #222;
+  outline-offset: -3px;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: bold;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+}
+
+select,
+button {
+  padding: 0.5rem;
+  font: inherit;
+}
+
+select {
+  flex: 1;
+  min-width: 0;
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
