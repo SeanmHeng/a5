@@ -222,6 +222,18 @@ describe('MissionPage', () => {
     expect(store.saved!.mission.exerciseIndex).toBe(1);
   });
 
+  it('prefills a 100 lb set as 45.4 kg after the switch and leaves the record alone', async () => {
+    const session = TestBed.inject(MissionSession);
+    await session.startSet();
+    await session.logSet(8, 100);
+    await session.setUnit('kg');
+    fixture = TestBed.createComponent(MissionPage);
+    page = fixture.nativeElement;
+    await wait(0);
+    expect(input('weight').value).toBe('45.4');
+    expect(store.saved!.sets[0]).toMatchObject({ weight: 100, unit: 'lb' });
+  });
+
   it('keeps the entry and offers Retry when a save fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await press();

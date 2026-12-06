@@ -1,6 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { buddyName } from '../data/buddies';
 import { today, weekdayIndex } from '../data/dates';
+import { SHORT_REST_SECONDS, shortRest } from '../data/dev-aids';
 import { Activity, BuddyId, LocalDate, Mission, Preset, Unit, Workout } from '../data/models';
 import { dayFor, nextWorkout } from '../data/plan';
 import { dueOn } from '../data/schedule';
@@ -155,6 +156,7 @@ export class MissionSession {
     now: number,
   ): Promise<void> {
     const date = today();
+    await this.store.resolveOverdue(date);
     const player = await this.players.load(date);
     const { profile, exercises, presets, plan, laterPlan } = player;
     const history = await this.store.history();
@@ -185,6 +187,11 @@ export class MissionSession {
     return this.save((saved) => machine.enterActivity(saved, activity));
   }
 
+  async setUnit(unit: Unit): Promise<void> {
+    await this.players.update({ unit });
+    this.unitChoice.set(unit);
+  }
+
   async setVibration(on: boolean): Promise<void> {
     await this.players.setVibration(on);
     this.vibration = on;
@@ -195,7 +202,10 @@ export class MissionSession {
   }
 
   logSet(reps: number, weight: number, now = Date.now()): Promise<void> {
-    return this.save((saved) => machine.logSet(saved, { reps, weight, unit: this.unit() }, now));
+    const rest = shortRest() ? SHORT_REST_SECONDS : undefined;
+    return this.save((saved) =>
+      machine.logSet(saved, { reps, weight, unit: this.unit() }, now, rest),
+    );
   }
 
   switchExercise(exerciseIndex: number): Promise<void> {

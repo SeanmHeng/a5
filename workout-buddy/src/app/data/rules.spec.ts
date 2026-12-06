@@ -47,6 +47,16 @@ describe('missionGold', () => {
   });
 });
 
+describe('earnsPr across units', () => {
+  const kg = (weight: number): SetRecord => ({ ...set(2, weight, 5), unit: 'kg' });
+
+  it('treats the same load in kg as equal, and a heavier one as a PR', () => {
+    const earlier = [set(1, 100, 5)];
+    expect(earnsPr(earlier, [kg(45.3)])).toBe(false);
+    expect(earnsPr(earlier, [kg(45.4)])).toBe(true);
+  });
+});
+
 describe('earnsPr', () => {
   it('gives a first scored session no PR', () => {
     expect(earnsPr([], [set(1, 75, 6)])).toBe(false);

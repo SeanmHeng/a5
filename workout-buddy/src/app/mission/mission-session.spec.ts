@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { addDays, today } from '../data/dates';
+import { SHORT_REST_SECONDS, setShortRest } from '../data/dev-aids';
 import { MemoryPlayerStore, setUpPlayer } from '../data/memory-player-store';
 import { Mission } from '../data/models';
 import { PlayerStore } from '../data/player-store';
@@ -114,6 +115,25 @@ describe('MissionSession', () => {
       loggedAt: 5000,
     });
     expect(store.saved!.mission).toMatchObject({ phase: 'resting', restEndsAt: 5000 + REST_MS });
+  });
+
+  it('rests 10 seconds when the short-rest testing aid is on', async () => {
+    setShortRest(true);
+    try {
+      await lift(8, 75, 5000);
+    } finally {
+      setShortRest(false);
+    }
+    expect(store.saved!.mission.restEndsAt).toBe(5000 + SHORT_REST_SECONDS * 1000);
+  });
+
+  it('saves a set logged after switching units in the new unit', async () => {
+    await lift(8, 100);
+    await session.setUnit('kg');
+    await session.startSet();
+    await session.logSet(8, 45.4, 2000);
+    expect(store.saved!.sets.map((s) => s.unit)).toEqual(['lb', 'kg']);
+    expect(store.saved!.sets[0].weight).toBe(100);
   });
 
   it('returns to ready when the rest elapses', async () => {

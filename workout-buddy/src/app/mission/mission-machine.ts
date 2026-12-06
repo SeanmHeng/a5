@@ -192,6 +192,8 @@ export function logSet(
   session: SavedSession,
   entry: Pick<SetRecord, 'reps' | 'weight' | 'unit'>,
   now: number,
+  /** Replaces the planned rest, for the short-rest testing aid. */
+  restSeconds?: number,
 ): Change | null {
   const { mission } = session;
   if (mission.phase !== 'lifting') return null;
@@ -209,7 +211,7 @@ export function logSet(
         ? (nextUnfinished(logged) ?? mission.exerciseIndex)
         : mission.exerciseIndex,
       phase: rest ? 'resting' : 'ready',
-      restEndsAt: rest ? now + planned.restSeconds * 1000 : undefined,
+      restEndsAt: rest ? now + (restSeconds ?? planned.restSeconds) * 1000 : undefined,
     },
     newSet,
   };

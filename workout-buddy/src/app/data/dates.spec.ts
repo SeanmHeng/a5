@@ -7,9 +7,13 @@ import {
   weekDates,
   weekdayIndex,
 } from './dates';
+import { setPretendDate } from './dev-aids';
 
 describe('dates', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    setPretendDate(null);
+  });
 
   it('formats the local day at both ends of it', () => {
     expect(toLocalDate(new Date(2026, 0, 5, 0, 0))).toBe('2026-01-05');
@@ -20,6 +24,13 @@ describe('dates', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 31, 23, 30));
     expect(today()).toBe('2026-12-31');
+  });
+
+  it('reads the pretend date until it is cleared', () => {
+    setPretendDate('2030-02-03');
+    expect(today()).toBe('2030-02-03');
+    setPretendDate(null);
+    expect(today()).toBe(toLocalDate(new Date()));
   });
 
   it('parses a date back to the same local day', () => {

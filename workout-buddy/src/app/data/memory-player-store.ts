@@ -1,4 +1,4 @@
-import { LocalDate, Preset } from './models';
+import { LocalDate, Preset, Profile } from './models';
 import { buildPlan, nextWeekStart } from './plan';
 import { PlanChoices, Player, PlayerStore, SetupChoices } from './player-store';
 
@@ -34,6 +34,17 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     return (this.presets = built.presets);
   }
 
+  async update(
+    changes: Partial<Pick<Profile, 'unit' | 'equippedBuddyId' | 'bodyWeight'>>,
+  ): Promise<void> {
+    if (this.failing) throw new Error('Save failed');
+    const player = this.player!;
+    if (changes.equippedBuddyId && !player.owned.includes(changes.equippedBuddyId)) {
+      throw new Error('That buddy is locked');
+    }
+    player.profile = { ...player.profile, ...changes };
+  }
+
   async setVibration(on: boolean): Promise<void> {
     if (this.failing) throw new Error('Save failed');
     this.player!.profile = { ...this.player!.profile, vibration: on };
@@ -49,6 +60,7 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     this.presets = built.presets;
     this.player = {
       profile: { id: 'player', unit, equippedBuddyId: buddyId, trackingStart: date },
+      owned: [buddyId],
       exercises: built.exercises,
       plan: { effectiveFrom: date, week: built.week },
     };

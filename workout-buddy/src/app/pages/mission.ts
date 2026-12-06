@@ -18,6 +18,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
 import { DistanceUnit, MissionPhase } from '../data/models';
+import { convert, display } from '../data/units';
 import { MAX_REST_SECONDS, MIN_REST_SECONDS } from '../data/plan';
 import { validDuration } from '../mission/mission-machine';
 import { MissionSession } from '../mission/mission-session';
@@ -238,7 +239,8 @@ export class MissionPage {
       return;
     }
     const last = this.session.lastSet();
-    this.form.reset({ reps: last?.reps ?? null, weight: last?.weight ?? null });
+    const weight = last && display(convert(last.weight, last.unit, this.session.unit()));
+    this.form.reset({ reps: last?.reps ?? null, weight: weight ?? null });
   }
 
   private tick(): void {

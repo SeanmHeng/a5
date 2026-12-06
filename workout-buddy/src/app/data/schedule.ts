@@ -1,4 +1,4 @@
-import { weekDates, weekdayIndex } from './dates';
+import { addDays, weekDates, weekdayIndex } from './dates';
 import { LocalDate, Mission, PlanVersion, Workout } from './models';
 
 // What is due on each day, once missions can move. Pure: nothing here reads or saves anything.
@@ -51,6 +51,31 @@ export function dueOn(
   return template && !movedAway ? { date, workout: template } : undefined;
 }
 
+/**
+ * The missions to save as missed: each workout due on a day before `today` that never started. A
+ * moved workout is due on its new day only, and rest days produce nothing. `plans` is every split.
+ */
+export function overdue(
+  today: LocalDate,
+  trackingStart: LocalDate,
+  plans: PlanVersion[],
+  missions: Mission[],
+): (Mission | Omit<Mission, 'id'>)[] {
+  const byDate = [...plans].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const missed: (Mission | Omit<Mission, 'id'>)[] = [];
+  for (let date = trackingStart; date < today; date = addDays(date, 1)) {
+    const week = byDate.filter((p) => p.effectiveFrom <= date).at(-1)?.week;
+    const slot = dueOn(date, week?.[weekdayIndex(date)] ?? null, missions);
+    if (!slot) continue;
+    if (!slot.mission) {
+      missed.push({ scheduledDate: date, dueDate: date, workout: slot.workout, status: 'missed' });
+    } else if (slot.mission.status === 'pending') {
+      missed.push({ ...slot.mission, status: 'missed' });
+    }
+  }
+  return missed;
+}
+
 /** Not started, and not past its due day. */
 function canMove({ date, mission }: Slot, today: LocalDate): boolean {
   return date >= today && (!mission || mission.status === 'pending');
@@ -60,6 +85,7 @@ function reasonLocked(slot: Slot, today: LocalDate): string | undefined {
   const status = slot.mission?.status;
   if (status === 'completed') return 'Completed, so it stays here.';
   if (status === 'active') return 'Started, so it stays here.';
+  if (status === 'missed') return 'Missed, so it stays here.';
   if (slot.date < today) return 'This day has passed.';
   return undefined;
 }

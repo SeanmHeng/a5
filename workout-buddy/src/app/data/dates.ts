@@ -1,3 +1,4 @@
+import { pretendDate } from './dev-aids';
 import { LocalDate } from './models';
 
 // Every calculation uses local calendar fields. `toISOString()` and `new Date('YYYY-MM-DD')`
@@ -16,8 +17,9 @@ export function parseLocalDate(date: LocalDate): Date {
   return new Date(year, month - 1, day, 12);
 }
 
+/** The local day, or the one chosen with "Pretend today is" on Profile. */
 export function today(): LocalDate {
-  return toLocalDate(new Date());
+  return pretendDate() ?? toLocalDate(new Date());
 }
 
 export function addDays(date: LocalDate, days: number): LocalDate {

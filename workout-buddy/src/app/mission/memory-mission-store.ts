@@ -56,6 +56,11 @@ export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore
     return dated.status === 'pending' ? this.open({ ...dated, workout }).mission : dated;
   }
 
+  /** Does nothing: the player's plan lives in the other stand-in. `overdue` has its own tests. */
+  async resolveOverdue(): Promise<void> {
+    this.check();
+  }
+
   async history(): Promise<Mission[]> {
     this.check();
     return this.all();

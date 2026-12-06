@@ -18,6 +18,8 @@ export interface PlanChoices {
 
 export interface Player {
   profile: Profile;
+  /** Buddies that can be equipped. */
+  owned: BuddyId[];
   exercises: Exercise[];
   presets: Preset[];
   /** The weekly split in force on the requested date. */
@@ -34,14 +36,34 @@ export class PlayerStore {
   }
 
   load(date: LocalDate): Promise<Player> {
-    return db.transaction('r', db.profile, db.exercises, db.presets, db.plans, async () => {
-      const profile = await db.profile.get('player');
-      if (!profile) throw new Error('Setup is not finished');
-      const exercises = await db.exercises.toArray();
-      const presets = await db.presets.toArray();
-      const plan = await db.plans.where('effectiveFrom').belowOrEqual(date).last();
-      const laterPlan = await db.plans.where('effectiveFrom').above(date).first();
-      return { profile, exercises, presets, plan, laterPlan };
+    return db.transaction(
+      'r',
+      db.profile,
+      db.buddies,
+      db.exercises,
+      db.presets,
+      db.plans,
+      async () => {
+        const profile = await db.profile.get('player');
+        if (!profile) throw new Error('Setup is not finished');
+        const owned = (await db.buddies.toArray()).map((b) => b.buddyId);
+        const exercises = await db.exercises.toArray();
+        const presets = await db.presets.toArray();
+        const plan = await db.plans.where('effectiveFrom').belowOrEqual(date).last();
+        const laterPlan = await db.plans.where('effectiveFrom').above(date).first();
+        return { profile, owned, exercises, presets, plan, laterPlan };
+      },
+    );
+  }
+
+  /** Saves settings. A buddy that isn't owned can't be equipped. */
+  update(
+    changes: Partial<Pick<Profile, 'unit' | 'equippedBuddyId' | 'bodyWeight'>>,
+  ): Promise<void> {
+    return db.transaction('rw', db.profile, db.buddies, async () => {
+      const buddy = changes.equippedBuddyId;
+      if (buddy && !(await db.buddies.get(buddy))) throw new Error('That buddy is locked');
+      await db.profile.update('player', changes);
     });
   }
 

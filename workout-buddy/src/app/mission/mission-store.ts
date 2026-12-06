@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { db } from '../data/db';
 import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
-import { Placement } from '../data/schedule';
+import { overdue, Placement } from '../data/schedule';
 import {
   activate,
   Change,
@@ -77,6 +77,21 @@ export class MissionStore {
     return db.transaction('rw', db.missions, async () => {
       const changed = rescheduled(await db.missions.toArray(), placements, today);
       await db.missions.bulkPut(changed as Mission[]);
+    });
+  }
+
+  /** Saves every workout due before `today` that never started as missed: see `overdue`. */
+  resolveOverdue(today: LocalDate): Promise<void> {
+    return db.transaction('rw', db.missions, db.profile, db.plans, async () => {
+      const profile = await db.profile.get('player');
+      if (!profile) return;
+      const missed = overdue(
+        today,
+        profile.trackingStart,
+        await db.plans.toArray(),
+        await db.missions.toArray(),
+      );
+      await db.missions.bulkPut(missed as Mission[]);
     });
   }
 

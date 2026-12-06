@@ -1,4 +1,5 @@
 import { Award, GoldBreakdown, Mission, SetRecord } from './models';
+import { convert } from './units';
 
 const BASE_XP = 50;
 const FULL_COMPLETION_GOLD = 10;
@@ -75,6 +76,11 @@ export function estimateOneRepMax(weight: number, reps: number): number | null {
   return (weight * (30 + reps)) / 30;
 }
 
+/** Estimates are in lb whatever unit the set was logged in, so switching units can't create a PR. */
+function estimateOf({ weight, unit, reps }: SetRecord): number | null {
+  return estimateOneRepMax(convert(weight, unit, 'lb'), reps);
+}
+
 export interface ScoredSet {
   set: SetRecord;
   estimate: number;
@@ -97,7 +103,7 @@ export function strengthRecord(sets: SetRecord[]): StrengthRecord | null {
   const scored: ScoredSet[] = [...sets]
     .sort((a, b) => a.loggedAt - b.loggedAt)
     .flatMap((set) => {
-      const estimate = estimateOneRepMax(set.weight, set.reps);
+      const estimate = estimateOf(set);
       return estimate === null ? [] : [{ set, estimate }];
     });
   if (scored.length === 0) return null;
@@ -123,5 +129,5 @@ export function strengthRecord(sets: SetRecord[]): StrengthRecord | null {
 export function earnsPr(earlier: SetRecord[], session: SetRecord[]): boolean {
   const record = strengthRecord(earlier);
   if (!record) return false;
-  return session.some((s) => (estimateOneRepMax(s.weight, s.reps) ?? 0) > record.best.estimate);
+  return session.some((s) => (estimateOf(s) ?? 0) > record.best.estimate);
 }

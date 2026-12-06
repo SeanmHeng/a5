@@ -2,7 +2,8 @@ import { rescheduled } from '../mission/mission-machine';
 import { Mission, PlanDay } from './models';
 import { nextWorkout } from './plan';
 import { streak } from './rules';
-import { placementsFor, WeekDay, weekOf } from './schedule';
+import { payout } from './rules';
+import { overdue, placementsFor, WeekDay, weekOf } from './schedule';
 
 // The acceptance example: Upper on Monday and Thursday, Lower on Tuesday and Friday.
 const day = (presetId: number, name: string): PlanDay => ({ presetId, name, exercises: [] });
@@ -118,5 +119,64 @@ describe('moving and swapping', () => {
     expect(() =>
       rescheduled([taken], [{ scheduledDate: THU, workout: upper, dueDate: SAT }], MON),
     ).toThrow();
+  });
+});
+
+describe('overdue days', () => {
+  const plans = [{ effectiveFrom: '2026-01-01', week }];
+  const TUE = '2026-12-08';
+  const mission = (scheduledDate: string, dueDate: string, status: Mission['status']): Mission => ({
+    id: 1,
+    scheduledDate,
+    dueDate,
+    workout: upper,
+    status,
+  });
+
+  it('marks an unstarted workout missed once its day ends, and not rest days or today', () => {
+    const missed = overdue(THU, '2026-12-07', plans, []);
+    expect(missed.map((m) => [m.dueDate, m.status])).toEqual([
+      [MON, 'missed'],
+      [TUE, 'missed'],
+    ]);
+    expect(overdue(MON, MON, plans, [])).toEqual([]);
+  });
+
+  it('marks a stored pending workout missed, and leaves finished and active ones alone', () => {
+    expect(overdue(TUE, MON, plans, [mission(MON, MON, 'pending')])).toMatchObject([
+      { id: 1, status: 'missed' },
+    ]);
+    for (const status of ['completed', 'active', 'missed'] as const) {
+      expect(overdue(TUE, MON, plans, [mission(MON, MON, status)])).toEqual([]);
+    }
+  });
+
+  it('judges a moved workout on its new day only', () => {
+    const moved = [mission(THU, SAT, 'pending')];
+    // Thursday has passed but its workout is due Saturday.
+    expect(overdue('2026-12-11', THU, plans, moved)).toEqual([]);
+    expect(overdue('2026-12-13', THU, plans, moved).map((m) => m.dueDate)).toEqual([
+      '2026-12-11',
+      SAT,
+    ]);
+  });
+
+  it('uses the split in force on each day', () => {
+    const later = [...plans, { effectiveFrom: TUE, week: week.map(() => null) }];
+    expect(overdue(THU, MON, later, []).map((m) => m.dueDate)).toEqual([MON]);
+  });
+
+  it('resets the next payout to 55 XP after a miss, and rest days keep the streak', () => {
+    const done = (id: number, dueDate: string): Mission => ({
+      ...mission(dueDate, dueDate, 'completed'),
+      id,
+    });
+    const gold = { completionGold: 10, prBonus: 0 };
+    // Monday done, Tuesday missed: the run is broken, so the next completion is the first again.
+    const missed = overdue(THU, MON, plans, [done(1, MON)]) as Mission[];
+    expect(payout(streak([done(1, MON), ...missed]) + 1, gold).xp).toBe(55);
+    // Thursday after a rest Wednesday still extends Monday and Tuesday's run.
+    expect(streak([done(1, MON), done(2, TUE)])).toBe(2);
+    expect(payout(streak([done(1, MON), done(2, TUE)]) + 1, gold).xp).toBe(65);
   });
 });
