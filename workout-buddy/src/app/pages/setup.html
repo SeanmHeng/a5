@@ -52,40 +52,7 @@
     </p>
   </fieldset>
 
-  <h2 id="presets-title">Workout presets</h2>
-  <p>Build each workout once, then put it on as many days as you like.</p>
-  <ul class="presets" aria-labelledby="presets-title">
-    @for (preset of presets.controls; track preset; let i = $index) {
-      <li>
-        <button
-          type="button"
-          class="preset"
-          [attr.aria-expanded]="openPreset() === preset"
-          (click)="toggle(preset)"
-        >
-          <strong>{{ label(preset, i) }}</strong>
-          <span>{{ summary(preset, i) }}</span>
-        </button>
-        @if (openPreset() === preset) {
-          <app-preset-editor
-            [preset]="preset"
-            [allPresets]="presets.controls"
-            [showErrors]="showErrors()"
-            [nameTaken]="takenNames(presets.controls).includes(i)"
-            (remove)="removePreset(i, addButton)"
-          />
-        }
-      </li>
-    }
-  </ul>
-  <button
-    #addButton
-    type="button"
-    [attr.data-invalid]="showErrors() && presets.length === 0"
-    (click)="addPreset()"
-  >
-    Add preset
-  </button>
+  <app-preset-library [presets]="presets" [week]="week.controls" [showErrors]="showErrors()" />
 
   <h2 id="week-title">Your week</h2>
   <app-week-planner

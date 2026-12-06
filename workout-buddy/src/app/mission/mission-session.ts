@@ -155,7 +155,7 @@ export class MissionSession {
   ): Promise<void> {
     const date = today();
     const player = await this.players.load(date);
-    const { profile, exercises, presets, plan } = player;
+    const { profile, exercises, presets, plan, laterPlan } = player;
     const history = await this.store.history();
     const planned = plan?.week[weekdayIndex(date)] ?? null;
     const session = await write(date, player, planned);
@@ -168,7 +168,7 @@ export class MissionSession {
     // As read before `write`: Today is still on screen while the page turns away from it.
     this.history.set(history);
     this.equipped.set(profile.equippedBuddyId);
-    this.upcoming.set(plan && nextWorkout(plan.week, date));
+    this.upcoming.set(plan && nextWorkout(plan.week, date, laterPlan));
     this.todays.set(planned);
     this.saved.set(session);
     this.settle(now);

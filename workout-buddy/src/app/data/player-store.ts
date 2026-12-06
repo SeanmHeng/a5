@@ -1,12 +1,18 @@
 import { Injectable } from '@angular/core';
 import { db } from './db';
 import { BuddyId, Exercise, LocalDate, PlanVersion, Preset, Profile, Unit } from './models';
-import { buildPlan, DraftWeek, DraftWorkout } from './plan';
+import { buildPlan, DraftWeek, DraftWorkout, nextWeekStart } from './plan';
 
 export interface SetupChoices {
   buddyId: BuddyId;
   unit: Unit;
   presets: DraftWorkout[];
+  week: DraftWeek;
+}
+
+export interface PlanChoices {
+  /** Every preset to keep. One without an `id` is new; a stored one left out is deleted. */
+  presets: (DraftWorkout & { id?: number })[];
   week: DraftWeek;
 }
 
@@ -16,6 +22,8 @@ export interface Player {
   presets: Preset[];
   /** The weekly split in force on the requested date. */
   plan?: PlanVersion;
+  /** A saved split that takes over after the requested date. */
+  laterPlan?: PlanVersion;
 }
 
 /** The player's profile, exercises, presets and weekly split in IndexedDB. */
@@ -32,12 +40,30 @@ export class PlayerStore {
       const exercises = await db.exercises.toArray();
       const presets = await db.presets.toArray();
       const plan = await db.plans.where('effectiveFrom').belowOrEqual(date).last();
-      return { profile, exercises, presets, plan };
+      const laterPlan = await db.plans.where('effectiveFrom').above(date).first();
+      return { profile, exercises, presets, plan, laterPlan };
     });
   }
 
   async setVibration(on: boolean): Promise<void> {
     await db.profile.update('player', { vibration: on });
+  }
+
+  /**
+   * Saves the preset library, and the split from the Monday after `date`, in one transaction. This
+   * week's split is left alone. Returns the presets in the order given.
+   */
+  savePlan({ presets, week }: PlanChoices, date: LocalDate): Promise<Preset[]> {
+    return db.transaction('rw', db.exercises, db.presets, db.plans, async () => {
+      const lastId = Math.max(0, ...(await db.presets.toArray()).map((p) => p.id));
+      const built = buildPlan(presets, week, await db.exercises.toArray(), lastId);
+      await db.exercises.bulkPut(built.exercises);
+      // Rewritten whole: updating one at a time would trip the unique index when names trade places.
+      await db.presets.clear();
+      await db.presets.bulkAdd(built.presets);
+      await db.plans.put({ effectiveFrom: nextWeekStart(date), week: built.week });
+      return built.presets;
+    });
   }
 
   /**

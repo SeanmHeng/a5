@@ -1,4 +1,4 @@
-import { addDays, weekdayIndex } from './dates';
+import { addDays, startOfWeek, weekdayIndex } from './dates';
 import { Exercise, LocalDate, PlanDay, PlanVersion, Preset, Workout } from './models';
 
 export const DEFAULT_REST_SECONDS = 90;
@@ -24,12 +24,17 @@ export function nameKey(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** The first training day after `date`, within a week of it. */
-export function nextWorkout(week: PlanVersion['week'], date: LocalDate) {
-  // shortcut: reads one plan version; once plans can be edited (step 10), a later one may apply.
+/** The Monday after `date`'s week, when an edit to the split takes effect. */
+export function nextWeekStart(date: LocalDate): LocalDate {
+  return addDays(startOfWeek(date), 7);
+}
+
+/** The first training day after `date`, within a week of it. `later` is a version not yet in force. */
+export function nextWorkout(week: PlanVersion['week'], date: LocalDate, later?: PlanVersion) {
   for (let ahead = 1; ahead <= 7; ahead++) {
     const day = addDays(date, ahead);
-    const workout = week[weekdayIndex(day)];
+    const split = later && day >= later.effectiveFrom ? later.week : week;
+    const workout = split[weekdayIndex(day)];
     if (workout) return { date: day, name: workout.name };
   }
   return undefined;
@@ -47,19 +52,26 @@ export interface BuiltPlan {
 }
 
 /**
- * Numbers the presets, turns typed exercise names into IDs (creating one exercise for each new
+ * Numbers new presets, turns typed exercise names into IDs (creating one exercise for each new
  * name, in its first spelling), and gives each training day its own copy of its preset.
+ * `existing` and `lastPresetId` describe what is already stored.
  */
-export function buildPlan(drafts: DraftWorkout[], week: DraftWeek): BuiltPlan {
-  const known = new Map<string, Exercise>();
+export function buildPlan(
+  drafts: (DraftWorkout & { id?: number })[],
+  week: DraftWeek,
+  existing: Exercise[] = [],
+  lastPresetId = 0,
+): BuiltPlan {
+  const known = new Map(existing.map((e) => [e.nameKey, e]));
+  let lastExerciseId = Math.max(0, ...existing.map((e) => e.id));
   const idFor = (name: string) => {
     const key = nameKey(name);
-    const exercise = known.get(key) ?? { id: known.size + 1, name: name.trim(), nameKey: key };
+    const exercise = known.get(key) ?? { id: ++lastExerciseId, name: name.trim(), nameKey: key };
     known.set(key, exercise);
     return exercise.id;
   };
-  const presets = drafts.map(({ name, exercises }, index) => ({
-    id: index + 1,
+  const presets = drafts.map(({ id, name, exercises }) => ({
+    id: id ?? ++lastPresetId,
     name: name.trim(),
     nameKey: nameKey(name),
     exercises: exercises.map((e) => ({

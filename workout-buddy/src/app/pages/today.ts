@@ -5,7 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
 import { buddyName } from '../data/buddies';
 import { parseLocalDate, today } from '../data/dates';
-import { Preset } from '../data/models';
+import { PlanDay, Preset } from '../data/models';
 import { isExtra } from '../mission/mission-machine';
 import { MissionSession } from '../mission/mission-session';
 import { turnPage } from './embark-transition';
@@ -45,9 +45,11 @@ export class TodayPage {
     const status = this.session.scheduledMission()?.status;
     return status !== undefined && status !== 'pending';
   });
-  protected readonly otherPresets = computed(() =>
-    this.session.presets().filter((p) => p.name !== this.workout()?.name),
-  );
+  protected readonly otherPresets = computed(() => {
+    // By ID: Planner can rename a preset while this week keeps the old name.
+    const current = (this.workout() as PlanDay | null)?.presetId;
+    return this.session.presets().filter((p) => p.id !== current);
+  });
   protected readonly nextDay = computed(() => {
     const next = this.session.nextWorkout();
     return next && { name: next.name, date: parseLocalDate(next.date) };

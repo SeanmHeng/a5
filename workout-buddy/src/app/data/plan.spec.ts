@@ -40,6 +40,27 @@ describe('nextWorkout', () => {
   });
 });
 
+describe('plan edits', () => {
+  const day = (name: string) => ({ presetId: 1, name, exercises: [] });
+
+  it('reads the later version once its date arrives', () => {
+    const later = { effectiveFrom: '2026-12-14', week: Array(7).fill(day('New')) };
+    const week = Array(7).fill(day('Old'));
+    expect(nextWorkout(week, '2026-12-12', later)?.name).toBe('Old');
+    expect(nextWorkout(week, '2026-12-13', later)?.name).toBe('New');
+  });
+
+  it('keeps stored IDs and numbers only what is new', () => {
+    const drafts = [
+      { id: 2, name: 'Upper', exercises: [exercise('Row'), exercise('Squat')] },
+      { name: 'New', exercises: [] },
+    ];
+    const built = buildPlan(drafts, [0], [{ id: 7, name: 'Row', nameKey: 'row' }], 4);
+    expect(built.presets.map((p) => p.id)).toEqual([2, 5]);
+    expect(built.exercises.map((e) => e.id)).toEqual([7, 8]);
+  });
+});
+
 describe('presetsFromPlans', () => {
   it('shares matching days and numbers a name reused for other exercises', () => {
     const upper = { name: 'Upper', exercises: [{ exerciseId: 1, sets: 3, restSeconds: 90 }] };

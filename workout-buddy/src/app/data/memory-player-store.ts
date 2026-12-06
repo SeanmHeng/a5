@@ -1,6 +1,6 @@
 import { LocalDate, Preset } from './models';
-import { buildPlan } from './plan';
-import { Player, PlayerStore, SetupChoices } from './player-store';
+import { buildPlan, nextWeekStart } from './plan';
+import { PlanChoices, Player, PlayerStore, SetupChoices } from './player-store';
 
 /** Test stand-in for IndexedDB. Set `failing` to make saves reject. */
 export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
@@ -12,9 +12,26 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     return this.player !== undefined;
   }
 
-  async load(_: LocalDate): Promise<Player> {
+  async load(date: LocalDate): Promise<Player> {
     if (!this.player) throw new Error('Setup is not finished');
-    return { ...this.player, presets: this.presets };
+    const { plan, laterPlan } = this.player;
+    const arrived = laterPlan !== undefined && laterPlan.effectiveFrom <= date;
+    return {
+      ...this.player,
+      presets: this.presets,
+      plan: arrived ? laterPlan : plan,
+      laterPlan: arrived ? undefined : laterPlan,
+    };
+  }
+
+  async savePlan({ presets, week }: PlanChoices, date: LocalDate): Promise<Preset[]> {
+    if (this.failing) throw new Error('Save failed');
+    const player = this.player!;
+    const lastId = Math.max(0, ...this.presets.map((p) => p.id));
+    const built = buildPlan(presets, week, player.exercises, lastId);
+    player.exercises = built.exercises;
+    player.laterPlan = { effectiveFrom: nextWeekStart(date), week: built.week };
+    return (this.presets = built.presets);
   }
 
   async setVibration(on: boolean): Promise<void> {

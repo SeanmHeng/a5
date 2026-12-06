@@ -1,0 +1,37 @@
+<h2 id="presets-title">Workout presets</h2>
+<p>Build each workout once, then put it on as many days as you like.</p>
+<ul class="presets" aria-labelledby="presets-title">
+  @for (preset of presets().controls; track preset; let i = $index) {
+    <li>
+      <button
+        type="button"
+        class="preset"
+        [attr.aria-expanded]="openPreset() === preset"
+        (click)="toggle(preset)"
+      >
+        <strong>{{ label(preset, i) }}</strong>
+        <span>{{ summary(preset, i) }}</span>
+      </button>
+      @if (openPreset() === preset) {
+        <app-preset-editor
+          [preset]="preset"
+          [allPresets]="presets().controls"
+          [showErrors]="showErrors()"
+          [nameTaken]="takenNames(presets().controls).includes(i)"
+          (remove)="remove(i, addButton)"
+        />
+        @if (refused() === preset && refusal()(preset); as why) {
+          <p role="alert" class="error">{{ why }}</p>
+        }
+      }
+    </li>
+  }
+</ul>
+<button
+  #addButton
+  type="button"
+  [attr.data-invalid]="showErrors() && presets().length === 0"
+  (click)="add()"
+>
+  Add preset
+</button>

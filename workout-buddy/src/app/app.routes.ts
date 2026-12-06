@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 import { MissionPage } from './pages/mission';
-import { PlannerPage } from './pages/planner';
 import { ProfilePage } from './pages/profile';
 import { StrengthRecordPage } from './pages/record';
 import { GameStatsPage } from './pages/stats';
@@ -23,7 +22,12 @@ export const routes: Routes = [
       { path: 'today', component: TodayPage, title: 'Today | Workout Buddy' },
       { path: 'mission', component: MissionPage, title: 'Mission | Workout Buddy' },
       { path: 'mission/:id', component: MissionPage, title: 'Mission | Workout Buddy' },
-      { path: 'planner', component: PlannerPage, title: 'Planner | Workout Buddy' },
+      {
+        path: 'planner',
+        // Loaded on demand, like Setup, to keep the drag-and-drop library out of the first load.
+        loadComponent: () => import('./pages/planner').then((m) => m.PlannerPage),
+        title: 'Planner | Workout Buddy',
+      },
       { path: 'record', component: StrengthRecordPage, title: 'Strength Record | Workout Buddy' },
       { path: 'stats', component: GameStatsPage, title: 'Game Stats | Workout Buddy' },
       { path: 'profile', component: ProfilePage, title: 'Profile | Workout Buddy' },

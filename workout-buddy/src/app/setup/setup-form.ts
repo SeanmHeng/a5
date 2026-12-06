@@ -1,9 +1,9 @@
 import { AbstractControl, FormArray, FormControl, FormGroup, Validators } from '@angular/forms';
-import { BuddyId, Unit } from '../data/models';
+import { BuddyId, Exercise, PlanVersion, Preset, Unit } from '../data/models';
 import { DEFAULT_REST_SECONDS, MAX_REST_SECONDS, MIN_REST_SECONDS, nameKey } from '../data/plan';
-import { SetupChoices } from '../data/player-store';
+import { PlanChoices, SetupChoices } from '../data/player-store';
 
-// The shape and rules of the setup form.
+// The shape and rules of the setup and planner forms.
 
 const notBlank = ({ value }: AbstractControl) => (value.trim() ? null : { blank: true });
 
@@ -97,10 +97,8 @@ function hasTrainingDay(week: AbstractControl) {
     : { noTrainingDay: true };
 }
 
-export function setupForm() {
+export function planForm() {
   return new FormGroup({
-    buddyId: new FormControl<BuddyId | null>(null, Validators.required),
-    unit: new FormControl<Unit | null>(null, Validators.required),
     presets: new FormArray<PresetForm>([], uniqueNames),
     week: new FormArray<DayControl>(
       Array.from({ length: 7 }, () => new FormControl<PresetForm | null>(null)),
@@ -109,12 +107,58 @@ export function setupForm() {
   });
 }
 
+export function setupForm() {
+  return new FormGroup({
+    buddyId: new FormControl<BuddyId | null>(null, Validators.required),
+    unit: new FormControl<Unit | null>(null, Validators.required),
+    ...planForm().controls,
+  });
+}
+
+/** A plan form holding the saved library and split. `ids` remembers which preset each form is. */
+export function filledPlanForm(
+  presets: Preset[],
+  exercises: Exercise[],
+  week: PlanVersion['week'],
+) {
+  const form = planForm();
+  const ids = new WeakMap<PresetForm, number>();
+  const names = new Map(exercises.map((e) => [e.id, e.name]));
+  for (const preset of presets) {
+    const filled = presetForm();
+    filled.controls.name.setValue(preset.name);
+    for (const { exerciseId, sets, restSeconds } of preset.exercises) {
+      const row = exerciseForm();
+      row.setValue({
+        name: names.get(exerciseId)!,
+        sets,
+        minutes: Math.floor(restSeconds / 60),
+        seconds: restSeconds % 60,
+      });
+      filled.controls.exercises.push(row);
+    }
+    form.controls.presets.push(filled);
+    ids.set(filled, preset.id);
+  }
+  week.forEach((day, d) => {
+    const placed = form.controls.presets.controls.find((p) => ids.get(p) === day?.presetId);
+    form.controls.week.at(d).setValue(placed ?? null);
+  });
+  return { form, ids };
+}
+
 /** Call only when the form is valid. */
 export function setupChoices(form: ReturnType<typeof setupForm>): SetupChoices {
   const { buddyId, unit, presets, week } = form.controls;
+  return { buddyId: buddyId.value!, unit: unit.value!, ...planChoices(presets, week) };
+}
+
+/** Call only when the form is valid. */
+export function planChoices(
+  presets: FormArray<PresetForm>,
+  week: FormArray<DayControl>,
+): PlanChoices {
   return {
-    buddyId: buddyId.value!,
-    unit: unit.value!,
     presets: presets.controls.map((preset) => ({
       name: preset.controls.name.value,
       exercises: preset.controls.exercises.controls.map((exercise) => {
