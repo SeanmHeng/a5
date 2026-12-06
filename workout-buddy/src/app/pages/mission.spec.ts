@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { setUpPlayer } from '../data/memory-player-store';
+import { By } from '@angular/platform-browser';
+import { BuddySprite } from '../buddy-sprite/buddy-sprite';
+import { MemoryPlayerStore, setUpPlayer } from '../data/memory-player-store';
+import { Purchase } from '../data/models';
 import { PlayerStore } from '../data/player-store';
 import { MemoryMissionStore } from '../mission/memory-mission-store';
 import { MissionSession } from '../mission/mission-session';
@@ -119,6 +122,28 @@ describe('MissionPage', () => {
     enter('8', '75');
     await press();
   }
+
+  it('poses the buddy for the state, with the owned lantern only during rest', async () => {
+    const players = TestBed.inject(PlayerStore) as unknown as MemoryPlayerStore;
+    players.purchasesMade.push({ itemId: 'lantern' } as Purchase);
+    fixture = TestBed.createComponent(MissionPage);
+    page = fixture.nativeElement;
+    await wait(0);
+    const pose = () =>
+      fixture.debugElement.query(By.directive(BuddySprite)).componentInstance.pose();
+    const lantern = () => page.querySelector('.lantern');
+
+    expect([pose(), lantern()]).toEqual(['idle', null]);
+    await press();
+    expect([pose(), lantern()]).toEqual(['lift', null]);
+    enter('8', '75');
+    await press();
+    expect(pose()).toBe('seated');
+    expect(lantern()).not.toBeNull();
+    await tap('Finish early');
+    await tap('Finish mission');
+    expect(pose()).toBe('celebrate');
+  });
 
   it('confirms Finish early with the set counts, then shows the result', async () => {
     expect(buttonNamed('Finish early')).toBeUndefined();

@@ -37,7 +37,11 @@
         }
       </p>
       <div class="scene" [style.--panel]="activity ? 0 : session.mission().exerciseIndex">
-        <app-buddy-portrait [buddy]="session.mission().buddyId!" />
+        <app-buddy-sprite
+          [buddy]="session.mission().buddyId!"
+          [pose]="pose()"
+          [lantern]="pose() === 'seated' && lantern()"
+        />
       </div>
       <p class="status">
         @if (award) {

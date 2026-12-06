@@ -4,7 +4,7 @@ import { PaperCard } from '../paper-card/paper-card';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BuddySprite } from '../buddy-sprite/buddy-sprite';
 import { BUDDIES } from '../data/buddies';
 import { today } from '../data/dates';
 import { Unit } from '../data/models';
@@ -18,7 +18,7 @@ const UNITS: Unit[] = ['lb', 'kg'];
 @Component({
   selector: 'app-setup-page',
   host: { '[attr.style]': 'scene' },
-  imports: [BuddyPortrait, PaperCard, PresetLibrary, ReactiveFormsModule, WeekPlanner, StickyNote],
+  imports: [BuddySprite, PaperCard, PresetLibrary, ReactiveFormsModule, WeekPlanner, StickyNote],
   templateUrl: './setup.html',
   styleUrl: './setup.scss',
 })

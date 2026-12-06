@@ -6,7 +6,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { ApplicationRef, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BuddySprite } from '../buddy-sprite/buddy-sprite';
 import { buddyName } from '../data/buddies';
 import { parseLocalDate, today } from '../data/dates';
 import { PlanDay, Preset } from '../data/models';
@@ -20,7 +20,7 @@ type Action = 'load' | 'start' | 'choose';
   selector: 'app-today-page',
   host: { '[attr.style]': 'scene' },
   imports: [
-    BuddyPortrait,
+    BuddySprite,
     DatePipe,
     DecimalPipe,
     PaperCard,

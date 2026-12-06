@@ -9,7 +9,7 @@
         @for (buddy of buddies; track buddy.id) {
           @let missing = showErrors() && form.controls.buddyId.invalid;
           <label class="buddy sticker">
-            <app-buddy-portrait [buddy]="buddy.id" />
+            <app-buddy-sprite [buddy]="buddy.id" still />
             <input
               type="radio"
               name="buddy"

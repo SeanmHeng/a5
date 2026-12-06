@@ -16,7 +16,8 @@ import {
   ValidationErrors,
 } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BuddySprite, Pose } from '../buddy-sprite/buddy-sprite';
+import { PlayerStore } from '../data/player-store';
 import { PaperCard } from '../paper-card/paper-card';
 import { StampBadge } from '../stamp-badge/stamp-badge';
 import { StickyNote } from '../sticky-note/sticky-note';
@@ -54,7 +55,7 @@ function minutesAndSeconds(seconds: number): string {
     style:
       '--p: url(/assets/cardboard/cardboard-tile.svg); --l: url(/assets/cardboard/cardboard-tile.svg)',
   },
-  imports: [BuddyPortrait, PaperCard, ReactiveFormsModule, RouterLink, StampBadge, StickyNote],
+  imports: [BuddySprite, PaperCard, ReactiveFormsModule, RouterLink, StampBadge, StickyNote],
   templateUrl: './mission.html',
   styleUrl: './mission.scss',
 })
@@ -97,6 +98,15 @@ export class MissionPage {
     if (this.session.activity()) return 'activity';
     return this.session.allSetsLogged() ? 'done' : 'sets';
   });
+  /** The buddy's pose follows the mission state. */
+  protected readonly pose = computed<Pose>(() => {
+    if (this.mode() === 'result') return 'celebrate';
+    if (this.mode() !== 'sets') return 'idle';
+    const phase = this.session.phase();
+    return phase === 'lifting' ? 'lift' : phase === 'resting' ? 'seated' : 'idle';
+  });
+  /** Whether the lantern was bought. It only decorates the rest, so a failed read just hides it. */
+  protected readonly lantern = signal(false);
   protected readonly listOpen = signal(false);
   protected readonly shape = SHAPES;
   protected readonly arms = ARMS;
@@ -118,6 +128,10 @@ export class MissionPage {
     effect(() => this.warning()?.nativeElement.focus());
     effect(() => this.result()?.nativeElement.focus());
     void this.load();
+    inject(PlayerStore)
+      .purchases()
+      .then((bought) => this.lantern.set(bought.some((p) => p.itemId === 'lantern')))
+      .catch(() => {});
     const timer = setInterval(() => this.tick(), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }

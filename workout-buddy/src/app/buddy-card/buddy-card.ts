@@ -1,6 +1,6 @@
 import { StampBadge } from '../stamp-badge/stamp-badge';
 import { Component, computed, input, output } from '@angular/core';
-import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BuddySprite } from '../buddy-sprite/buddy-sprite';
 import { Buddy } from '../data/buddies';
 import { XP_PER_LEVEL } from '../data/rules';
 import { BuddyTotals } from '../data/stats';
@@ -8,10 +8,10 @@ import { BuddyTotals } from '../data/stats';
 /** One buddy's level, XP and missions together, or its price while locked. */
 @Component({
   selector: 'app-buddy-card',
-  imports: [BuddyPortrait, StampBadge],
+  imports: [BuddySprite, StampBadge],
   template: `
     <section [attr.aria-label]="buddy().name + ' card'">
-      <app-buddy-portrait [buddy]="buddy().id" />
+      <app-buddy-sprite [buddy]="buddy().id" still />
       <h2>{{ buddy().name }}</h2>
       @if (totals(); as t) {
         <dl>
@@ -47,7 +47,7 @@ import { BuddyTotals } from '../data/stats';
       border-image: url(/assets/stickers/trading-card-frame.svg) 156 26 28 fill stretch;
     }
 
-    app-buddy-portrait {
+    app-buddy-sprite {
       width: 5.5rem;
       margin: -126px auto 20px;
     }

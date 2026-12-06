@@ -5,7 +5,7 @@ import { StickyNote } from '../sticky-note/sticky-note';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { BuddyCard } from '../buddy-card/buddy-card';
-import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BuddySprite } from '../buddy-sprite/buddy-sprite';
 import { BUDDIES, SECOND_BUDDY_COST } from '../data/buddies';
 import { today } from '../data/dates';
 import { BuddyId, Mission, Purchase } from '../data/models';
@@ -18,7 +18,7 @@ import { MissionStore } from '../mission/mission-store';
 @Component({
   selector: 'app-stats-page',
   host: { '[attr.style]': 'scene' },
-  imports: [BuddyCard, BuddyPortrait, DecimalPipe, PaperCard, StickyNote, StampBadge],
+  imports: [BuddyCard, BuddySprite, DecimalPipe, PaperCard, StickyNote, StampBadge],
   template: `
     <h1>Game Stats</h1>
     @if (failed()) {
@@ -68,7 +68,7 @@ import { MissionStore } from '../mission/mission-store';
             [attr.aria-pressed]="buddy.id === selected()"
             (click)="selected.set(buddy.id)"
           >
-            <app-buddy-portrait [buddy]="buddy.id" />
+            <app-buddy-sprite [buddy]="buddy.id" still />
             {{ buddy.name }}{{ owned().includes(buddy.id) ? '' : ' (locked)' }}
             @if (!owned().includes(buddy.id)) {
               <span class="price">{{ cost }} gold</span>
