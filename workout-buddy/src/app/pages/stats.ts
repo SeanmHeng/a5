@@ -7,6 +7,7 @@ import { today } from '../data/dates';
 import { BuddyId, Mission, Purchase } from '../data/models';
 import { PlayerStore } from '../data/player-store';
 import { multiplier, streak } from '../data/rules';
+import { SHOP, ShopError, ShopItem } from '../data/shop';
 import { buddyTotals, totals } from '../data/stats';
 import { MissionStore } from '../mission/mission-store';
 
@@ -58,6 +59,23 @@ import { MissionStore } from '../mission/mission-store';
         [cost]="cost"
         (equip)="equip(card().buddy.id)"
       />
+
+      <h2>Shop</h2>
+      <ul>
+        @for (item of shop; track item.id) {
+          <li>
+            {{ item.name }}: {{ item.cost }} gold.
+            @if (bought().includes(item.id)) {
+              <strong>Owned</strong>
+            } @else {
+              You have {{ sums().gold }}.
+              <button type="button" [disabled]="busy()" (click)="buy(item.id)">
+                Buy {{ item.name }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
     }
     <p role="status">{{ message() }}</p>
   `,
@@ -108,6 +126,9 @@ export class GameStatsPage {
   protected readonly ready = signal(false);
   protected readonly failed = signal(false);
   protected readonly message = signal('');
+  protected readonly busy = signal(false);
+  protected readonly shop = SHOP;
+  protected readonly bought = computed(() => this.purchases().map((p) => p.itemId));
 
   protected readonly sums = computed(() => totals(this.history(), this.purchases()));
   protected readonly run = computed(() => streak(this.history()));
@@ -137,6 +158,24 @@ export class GameStatsPage {
     } catch (error) {
       console.error(error);
       this.failed.set(true);
+    }
+  }
+
+  protected async buy(item: ShopItem): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      await this.players.buy(item, Date.now());
+      await this.load();
+      this.message.set(
+        `Bought ${SHOP.find((s) => s.id === item)!.name}. ${this.sums().gold} gold left.`,
+      );
+    } catch (error) {
+      if (!(error instanceof ShopError)) console.error(error);
+      this.message.set(error instanceof ShopError ? error.message : "Couldn't buy. Try again.");
+      await this.load();
+    } finally {
+      this.busy.set(false);
     }
   }
 

@@ -1,3 +1,4 @@
+import { purchaseOf, ShopItem } from './shop';
 import { LocalDate, Preset, Profile, Purchase } from './models';
 import { buildPlan, nextWeekStart } from './plan';
 import { PlanChoices, Player, PlayerStore, SetupChoices } from './player-store';
@@ -33,6 +34,18 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     player.exercises = built.exercises;
     player.laterPlan = { effectiveFrom: nextWeekStart(date), week: built.week };
     return (this.presets = built.presets);
+  }
+
+  /** Gold on hand, since this stand-in has no missions to add up. */
+  gold = 0;
+
+  async buy(item: ShopItem, now: number): Promise<void> {
+    if (this.failing) throw new Error('Save failed');
+    const owned = this.purchasesMade.some((p) => p.itemId === item);
+    const purchase = purchaseOf(item, this.gold, owned, now);
+    this.purchasesMade.push(purchase);
+    this.gold -= purchase.cost;
+    if (item !== 'lantern') this.player!.owned.push(item);
   }
 
   async purchases(): Promise<Purchase[]> {

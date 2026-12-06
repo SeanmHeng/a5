@@ -1,15 +1,114 @@
-/* You can add global styles to this file, and also import other style files */
+/* Paper kit: see planning/ui/materials.md. */
+:root {
+  --paper: #fbf6ea;
+  --ink: #1f1a17;
+  --ink-soft: #3b3029;
+  --accent: #f4a340;
+  --stamp: #c8102e;
+  --muted: #6b625a;
+  --desk: #d9c7a6;
+  --tape: #fff8c8b3;
+  --note-yellow: #ffe873;
+  --note-pink: #ffb3c7;
+  --note-blue: #b5dcff;
+  --note-green: #bdeba0;
+  --cardboard: #c79a63;
+  --cardboard-edge: #9b7140;
+  --screen: #e8efd8;
+  --focus: #005fcc;
+  --card: #fff;
+  --hand: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
 
-/* The turning page needs to be opaque. */
+/* The desk. Also what shows behind the turning page, which needs to be opaque. */
 html {
-  background: #fff;
+  background: var(--desk);
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The scrapbook page, with grain that never sits behind a number: it is faint and under the text. */
+app-root {
+  display: block;
+  max-width: 60rem;
+  min-height: 100vh;
+  margin: 0 auto;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--paper);
+  box-shadow: 0.4rem 0.4rem 0 var(--ink-soft);
+}
+
+h1,
+h2,
+h3,
+legend {
+  font-family: var(--hand);
+  font-weight: normal;
+  letter-spacing: 0.02em;
+}
+
+a {
+  color: var(--focus);
+}
+
+/* Cardstock: thick ink outline, flat fill, and a hard offset shadow that is a second paper layer. */
+button,
+select,
+input:not([type='checkbox'], [type='radio'], [type='range']),
+textarea {
+  border: 3px solid var(--ink);
+  border-radius: 0.2rem;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0.15rem 0.15rem 0 var(--ink);
+}
+
+button {
+  background: var(--accent);
+  box-shadow: 0.25rem 0.25rem 0 var(--ink);
+  /* Components set `font: inherit` on their buttons, so this has to win over it. */
+  font-family: var(--hand) !important;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+/* Pressed flat onto the page in one frame. */
+button:active:not(:disabled) {
+  box-shadow: none;
+  translate: 0.25rem 0.25rem;
+}
+
+button:disabled {
+  background: var(--card);
+  color: var(--muted);
+  border-color: var(--muted);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--ink);
+}
+
+/* A "cut here" line, outside the shadow so tape and shadows can't hide it. */
+:focus-visible {
+  outline: 3px dashed var(--focus);
+  outline-offset: 4px;
 }
 
 /* The embark page turn: Today lifts away from its left edge to reveal Mission. */
 ::view-transition-old(root) {
   z-index: 1;
   transform-origin: left center;
-  background: #fff;
+  background: var(--desk);
   mix-blend-mode: normal;
   box-shadow: 0.5rem 0 1rem #0006;
   animation: page-turn 600ms ease-in forwards;

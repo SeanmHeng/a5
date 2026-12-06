@@ -10,6 +10,8 @@ import {
   Purchase,
   Unit,
 } from './models';
+import { purchaseOf, ShopItem } from './shop';
+import { totals } from './stats';
 import { buildPlan, DraftWeek, DraftWorkout, nextWeekStart } from './plan';
 
 export interface SetupChoices {
@@ -67,6 +69,20 @@ export class PlayerStore {
 
   purchases(): Promise<Purchase[]> {
     return db.purchases.toArray();
+  }
+
+  /**
+   * Buys an item: the debit and, for a buddy, its ownership are saved together. Gold is worked out
+   * from stored awards and purchases, and the item's key stops a second purchase.
+   */
+  buy(item: ShopItem, now: number): Promise<void> {
+    return db.transaction('rw', db.missions, db.purchases, db.buddies, async () => {
+      const purchases = await db.purchases.toArray();
+      const { gold } = totals(await db.missions.toArray(), purchases);
+      const owned = purchases.some((p) => p.itemId === item);
+      await db.purchases.add(purchaseOf(item, gold, owned, now));
+      if (item !== 'lantern') await db.buddies.add({ buddyId: item, claimedAt: now });
+    });
   }
 
   /** Saves settings. A buddy that isn't owned can't be equipped. */
