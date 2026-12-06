@@ -156,7 +156,7 @@ await browse(async () => {
   await visit('/mission');
   check(
     'the adjusted rest survives a refresh',
-    (await text()).includes('Rest for Squat: 2:15') && /^2:/.test(await timer()),
+    (await text()).includes('Rest 2:15') && /^2:/.test(await timer()),
     await timer(),
   );
   check('the plan keeps its rest', (await plan())[0].exercises[0].restSeconds === 180);

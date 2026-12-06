@@ -96,6 +96,7 @@ await browse(async () => {
   await clear(['missions', 'sets']);
   await go('/today');
   await click('Embark on mission');
+  await click('Exercises', 200);
   await run('[...document.querySelectorAll(".exercises button")][1].click()');
   await sleep(700);
   await logOne();

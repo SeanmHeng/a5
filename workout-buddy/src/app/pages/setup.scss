@@ -1,6 +1,5 @@
 :host {
   display: block;
-  max-width: 24rem;
 }
 
 fieldset {
@@ -43,6 +42,8 @@ button {
 
 .buddy {
   flex: 1;
+  margin: 0.25rem;
+  padding: 0.5rem 0.25rem;
   text-align: center;
 }
 
@@ -62,8 +63,7 @@ button {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  padding: 0.75rem 0.5rem;
-  text-align: left;
+  padding: 0.25rem;
   overflow-wrap: anywhere;
 }
 
@@ -80,13 +80,14 @@ button[aria-disabled='true'] {
 
 .this-week {
   margin: 0 0 1rem;
-  padding: 0;
+  padding: 0 0 0 0.5rem;
+  border-left: 2px solid #e57373; /* the planner's red margin line */
   list-style: none;
 }
 
 .this-week li {
   padding: 0.5rem 0;
-  border-bottom: 1px solid #999;
+  border-bottom: 2px solid #bcd4ea; /* a ruled line */
 }
 
 .choice {

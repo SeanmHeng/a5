@@ -183,7 +183,12 @@ describe('MissionPage', () => {
       b.textContent?.includes(name),
     )!;
 
+  /** Opens the exercise list with Select if it is closed, then picks one. */
   async function choose(name: string) {
+    if (!page.querySelector('.exercises')) {
+      buttonNamed('Exercises').click();
+      await wait(0);
+    }
     exercise(name).click();
     await wait(TAP_GUARD_MS);
   }
@@ -252,14 +257,14 @@ describe('MissionPage', () => {
 
   it('adjusts the rest and its countdown', async () => {
     await logOneSet();
-    expect(page.textContent).toContain('Rest for Bench press: 3:00');
+    expect(page.textContent).toContain('Rest 3:00');
     const more = () =>
       page.querySelector<HTMLButtonElement>('[aria-label="Rest 15 seconds more"]')!;
     more().click();
     await wait(0);
     more().click();
     await wait(0);
-    expect(page.textContent).toContain('Rest for Bench press: 3:30');
+    expect(page.textContent).toContain('Rest 3:30');
     expect(page.querySelector('[role="timer"]')?.textContent).toMatch(/3:(30|29)/);
   });
 
@@ -285,7 +290,8 @@ describe('MissionPage', () => {
       await wait(0);
     }
     expect(store.saved!.mission.activity).toMatchObject({ minutes: 25, distance: 3.5 });
-    expect(buttonNamed('End session')).toBeUndefined();
+    // Start stays on the console, greyed out, once there is a duration to save.
+    expect(buttonNamed('End session').getAttribute('aria-disabled')).toBe('true');
 
     await tap('Finish mission');
     const result = page.querySelector('.result')!.textContent!.replace(/\s+/g, ' ');

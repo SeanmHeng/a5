@@ -39,10 +39,18 @@ app-root {
   max-width: 60rem;
   min-height: 100vh;
   margin: 0 auto;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"),
-    var(--paper);
-  box-shadow: 0.4rem 0.4rem 0 var(--ink-soft);
+  background: url('/assets/paper/paper-grain.svg') var(--paper);
+  /* The cardboard viewport frame: thin on phones. */
+  border: 0.5rem solid transparent;
+  border-image: url('/assets/cardboard/frame-viewport.svg') 24 round;
+}
+
+@media (min-width: 48rem) {
+  /* The sheet sits on the desk, with the tabs along its left edge. */
+  app-root {
+    border-width: 1.5rem;
+    background-color: var(--desk);
+  }
 }
 
 h1,
@@ -111,7 +119,7 @@ input[type='radio'] {
   background: var(--desk);
   mix-blend-mode: normal;
   box-shadow: 0.5rem 0 1rem #0006;
-  animation: page-turn 600ms ease-in forwards;
+  animation: page-turn 600ms steps(6) forwards;
 }
 
 ::view-transition-new(root) {
@@ -120,7 +128,7 @@ input[type='radio'] {
 }
 
 .embarking .scene app-buddy-portrait {
-  animation: step-in 600ms ease-out;
+  animation: step-in 600ms steps(3);
 }
 
 @keyframes page-turn {
@@ -136,4 +144,185 @@ input[type='radio'] {
     transform: translateX(-60%);
     opacity: 0;
   }
+}
+
+/*
+ * Stop-motion (planning/ui/motion.md): `steps(1, end)` holds each keyframe until the next, so
+ * N keyframes show exactly N frames. Nothing tweens.
+ */
+[stickyNote] {
+  animation: slap-on 250ms steps(1, end);
+}
+
+[stampBadge] {
+  animation: thunk 400ms steps(1, end);
+}
+
+app-buddy-card,
+.flip {
+  animation: flip 400ms steps(1, end);
+}
+
+/* The Mission backdrop slides one panel in 3 frames. */
+app-mission-page .scene {
+  transition: background-position 300ms steps(3);
+}
+
+@keyframes slap-on {
+  0% {
+    scale: 1.15;
+    rotate: -8deg;
+  }
+  33% {
+    scale: 0.95;
+    rotate: 4deg;
+  }
+  66% {
+    scale: 1;
+    rotate: var(--tilt, 1deg);
+  }
+}
+
+/* Lands big and faint, inks in, then shakes 2 px for 2 frames. */
+@keyframes thunk {
+  0% {
+    scale: 1.2;
+    opacity: 0.6;
+  }
+  25% {
+    scale: 1;
+    opacity: 1;
+  }
+  50% {
+    translate: 2px 0;
+  }
+  75% {
+    translate: -2px 0;
+  }
+}
+
+@keyframes flip {
+  0% {
+    scale: 0.5 1;
+  }
+  25% {
+    scale: 0 1;
+  }
+  50% {
+    scale: 0.5 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  button:active:not(:disabled) {
+    translate: none;
+  }
+}
+
+/* A fieldset inside a PaperCard borrows the card's border. */
+app-paper-card fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Luggage tag: a 9-slice cutout that grows along its length. Keep the text clear of the left hole. */
+.luggage {
+  box-sizing: border-box;
+  min-height: 64px;
+  border: solid;
+  border-width: 16px 16px 16px 48px;
+  border-image: url('/assets/tags/luggage-tag-cream.svg') 16 16 16 48 fill stretch;
+  background: none;
+  box-shadow: none;
+  padding: 0 0.25rem;
+  text-align: left;
+}
+
+/*
+ * A page is a paper sheet laid on its diorama. The transparent border shows the scene;
+ * the paper layers are clipped to the padding box. The page sets --p, --l and --fg.
+ */
+main > :not(router-outlet) {
+  position: relative;
+  box-sizing: border-box;
+  max-width: 24rem;
+  margin: 0 auto;
+  border: solid transparent;
+  border-width: 5.5rem 0.5rem 5.5rem;
+  padding: 1.5rem 0.75rem;
+  background-image:
+    linear-gradient(var(--paper), var(--paper)), url('/assets/paper/paper-grain.svg'), var(--p);
+  background-clip: padding-box, padding-box, border-box, border-box;
+  background-origin: padding-box, padding-box, border-box, border-box;
+  background-size: auto, auto, cover, cover;
+  background-position:
+    0 0,
+    0 0,
+    center,
+    center;
+  background-repeat: repeat, repeat, no-repeat, no-repeat;
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+
+/* The foreground layer (bushes, fence) over the page edges: wide screens only. */
+main > :not(router-outlet)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--fg) center / cover no-repeat;
+  pointer-events: none;
+  display: none;
+}
+
+@media (min-width: 48rem) {
+  main > :not(router-outlet) {
+    max-width: 44rem;
+    border-width: 5.5rem 3rem 5rem;
+    background-image:
+      linear-gradient(var(--paper), var(--paper)), url('/assets/paper/paper-grain.svg'), var(--l);
+  }
+
+  main > :not(router-outlet)::after {
+    display: block;
+  }
+}
+
+/* The page title hangs on a cardboard sign that overlaps the top of the sheet. */
+main > * > h1 {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  height: 100px;
+  margin: -6.5rem auto 1.25rem;
+  border: solid transparent;
+  border-width: 16px 48px 44px;
+  border-image: url('/assets/cardboard/title-sign.svg') 16 48 44 fill round;
+  font-size: 1.75rem;
+  line-height: 40px;
+  text-align: center;
+}
+
+/* A cardboard strip between page sections. */
+main > * > h2 {
+  padding-top: 1.5rem;
+  background: url('/assets/cardboard/divider.svg') repeat-x top / auto 1rem;
+}
+
+/* A die-cut sticker: a thick white edge and a soft shadow. */
+.sticker {
+  border: 5px solid #fff;
+  border-radius: 1.25rem;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px var(--muted),
+    0.15rem 0.2rem 0.4rem #0004;
 }

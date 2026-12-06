@@ -46,9 +46,13 @@
       </li>
     }
   </ul>
-  <p role="status">{{ message() }}</p>
+  <div role="status">
+    @if (message()) {
+      <p stickyNote="green">{{ message() }}</p>
+    }
+  </div>
 } @else if (failed()) {
-  <p role="alert" class="error">Couldn't open this week.</p>
+  <p stickyNote="pink" role="alert">Couldn't open this week.</p>
   <button type="button" (click)="load()">Retry</button>
 } @else {
   <p>Loading…</p>

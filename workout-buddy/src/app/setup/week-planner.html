@@ -11,14 +11,14 @@
     @for (preset of presets(); track preset) {
       <!-- The tags are held at their height while one is away, so the days don't shift. -->
       <span
-        class="tag"
+        class="tag luggage"
         cdkDrag
         [cdkDragData]="preset"
         (cdkDragStarted)="tags.style.minHeight = tags.offsetHeight + 'px'"
         (cdkDragEnded)="tags.style.minHeight = ''"
       >
         {{ label(preset, $index) }}
-        <span class="tag placeholder" *cdkDragPlaceholder>{{ label(preset, $index) }}</span>
+        <span class="tag luggage placeholder" *cdkDragPlaceholder>{{ label(preset, $index) }}</span>
       </span>
     }
   </div>

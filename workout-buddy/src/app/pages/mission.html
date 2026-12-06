@@ -2,7 +2,7 @@
 
 @if (!ready()) {
   @if (failed()) {
-    <p role="alert" class="error">Couldn't open your mission.</p>
+    <p role="alert" stickyNote="pink">Couldn't open your mission.</p>
     <button type="button" (click)="load()">Retry</button>
   } @else {
     <p>Loading your mission…</p>
@@ -11,9 +11,9 @@
   <p>No mission in progress.</p>
   <a routerLink="/today">Back to Today</a>
 } @else {
-  <div class="scene">
-    <app-buddy-portrait [buddy]="session.mission().buddyId!" />
-  </div>
+  @let award = session.award();
+  @let activity = session.activity();
+  @let sets = mode() === 'sets';
   <p>
     {{ session.mission().workout.name }} with {{ session.buddyName() }}
     @if (session.extra()) {
@@ -21,16 +21,313 @@
     }
   </p>
 
-  @if (session.award(); as award) {
-    <section #result class="result" tabindex="-1" aria-labelledby="result-title">
+  <!-- A cardboard handheld. The paper buttons below the screen are the mission's controls. -->
+  <div class="console">
+    <div class="screen">
+      <p class="top">
+        @if (sets) {
+          <span class="exercise">{{ session.exerciseName() }}</span>
+          @if (session.setNumber() > session.plannedSets()) {
+            <span>Extra set: all {{ session.plannedSets() }} planned sets are logged.</span>
+          } @else {
+            <span>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</span>
+          }
+        } @else {
+          <span class="exercise">{{ session.mission().workout.name }}</span>
+        }
+      </p>
+      <div class="scene" [style.--panel]="activity ? 0 : session.mission().exerciseIndex">
+        <app-buddy-portrait [buddy]="session.mission().buddyId!" />
+      </div>
+      <p class="status">
+        @if (award) {
+          <strong class="stamp" stampBadge>Mission complete</strong>
+        } @else if (mode() === 'done') {
+          <strong>All planned sets are logged.</strong>
+        } @else if (sets) {
+          Status: <strong class="phase">{{ phaseLabel() }}</strong>
+          @if (session.phase() === 'resting') {
+            <span role="timer">{{ countdown() }}</span>
+          }
+        }
+      </p>
+      <p id="why" class="why">{{ why() }}</p>
+    </div>
+
+    @if (error(); as message) {
+      <p role="alert" class="error" stickyNote="pink" [tilt]="-1">{{ message }}</p>
+    }
+    <p class="logo" aria-hidden="true">Workout·Buddy <span class="power"></span></p>
+
+    <!-- Keyboard order follows the picture: the notes, A, B, the pad, Select, Start. -->
+    <form (submit)="$event.preventDefault(); primary()" novalidate>
+      @if (sets) {
+        <div class="notes" [formGroup]="form">
+          <div>
+            <div stickyNote [tilt]="0">
+              <label for="reps">Reps</label>
+              <input
+                id="reps"
+                type="number"
+                inputmode="numeric"
+                formControlName="reps"
+                [attr.aria-invalid]="showErrors() && form.controls.reps.invalid"
+                aria-describedby="reps-error"
+              />
+            </div>
+            @if (showErrors() && form.controls.reps.invalid) {
+              <p id="reps-error" class="error" stickyNote="pink" [tilt]="-2">
+                Enter a whole number of reps, 1 or more.
+              </p>
+            }
+          </div>
+          <div>
+            <div stickyNote [tilt]="0">
+              <label for="weight">Weight ({{ session.unit() }})</label>
+              <input
+                id="weight"
+                type="number"
+                inputmode="decimal"
+                step="any"
+                formControlName="weight"
+                [attr.aria-invalid]="showErrors() && form.controls.weight.invalid"
+                aria-describedby="weight-error"
+              />
+            </div>
+            @if (showErrors() && form.controls.weight.invalid) {
+              <p id="weight-error" class="error" stickyNote="pink" [tilt]="2">
+                Enter a weight of 0 or more. Use 0 for an unloaded set.
+              </p>
+            }
+          </div>
+        </div>
+      } @else if (activity && !award) {
+        <div class="notes" [formGroup]="activityForm" (input)="keepActivity()">
+          <div>
+            <div stickyNote [tilt]="0">
+              <label for="minutes">Duration (minutes)</label>
+              <input
+                id="minutes"
+                type="number"
+                inputmode="numeric"
+                formControlName="minutes"
+                [attr.aria-invalid]="showErrors() && activityForm.controls.minutes.invalid"
+                aria-describedby="minutes-error"
+              />
+            </div>
+            @if (showErrors() && activityForm.controls.minutes.invalid) {
+              <p id="minutes-error" class="error" stickyNote="pink" [tilt]="-2">
+                Enter a whole number of minutes, 1 or more.
+              </p>
+            }
+          </div>
+          <div>
+            <div stickyNote [tilt]="0">
+              <label for="distance">Distance (optional)</label>
+              <input
+                id="distance"
+                type="number"
+                inputmode="decimal"
+                step="any"
+                formControlName="distance"
+                [attr.aria-invalid]="showErrors() && activityForm.controls.distance.invalid"
+                aria-describedby="distance-error"
+              />
+              <label for="distance-unit">Distance unit</label>
+              <select id="distance-unit" formControlName="distanceUnit" (change)="keepActivity()">
+                <option value="km">km</option>
+                <option value="mi">mi</option>
+              </select>
+            </div>
+            @if (showErrors() && activityForm.controls.distance.invalid) {
+              <p id="distance-error" class="error" stickyNote="pink" [tilt]="2">
+                Enter a distance of 0 or more, or leave it blank.
+              </p>
+            }
+          </div>
+        </div>
+      }
+
+      <div class="pad-and-buttons">
+        <!-- aria-disabled rather than disabled, so keyboard focus stays on the button. -->
+        <button type="submit" class="a" [attr.aria-disabled]="busy()">
+          <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+            <path
+              class="shadow"
+              fill="#1f1a17"
+              fill-opacity=".28"
+              [attr.d]="shape.a"
+              transform="translate(3 4)"
+            />
+            <path class="cut" [attr.d]="shape.a" />
+          </svg>
+          <span>
+            @if (award) {
+              Back to Today
+            } @else if (!sets) {
+              {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+            } @else if (failed() === 'set') {
+              Retry
+            } @else {
+              @switch (session.phase()) {
+                @case ('ready') {
+                  Start set
+                }
+                @case ('lifting') {
+                  Log set &amp; rest
+                }
+                @case ('resting') {
+                  Start next set
+                }
+              }
+            }
+          </span>
+        </button>
+        <button type="button" class="b" (click)="backToToday()">
+          <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">
+            <path
+              class="shadow"
+              fill="#1f1a17"
+              fill-opacity=".28"
+              [attr.d]="shape.b"
+              transform="translate(3 4)"
+            />
+            <path class="cut" [attr.d]="shape.b" />
+          </svg>
+          <span>Back to Today</span>
+        </button>
+
+        <div class="pad">
+          <svg class="base" viewBox="0 0 152 152" aria-hidden="true">
+            <path
+              class="shadow"
+              fill="#1f1a17"
+              fill-opacity=".28"
+              [attr.d]="shape.cross"
+              transform="translate(3 4)"
+            />
+            <path class="cut" d="M50,50H102V102H50Z" />
+          </svg>
+          @for (arm of arms; track arm.name) {
+            <button
+              type="button"
+              [style.left.px]="arm.x"
+              [style.top.px]="arm.y"
+              [attr.aria-label]="arm.label"
+              [attr.aria-describedby]="arm.rest ? 'rest-time' : 'why'"
+              [attr.aria-disabled]="!can(arm.name)"
+              (click)="press(arm.name, $event.currentTarget)"
+            >
+              <svg [attr.viewBox]="arm.x + ' ' + arm.y + ' 48 48'" aria-hidden="true">
+                <path class="cut" [attr.d]="arm.fill" />
+                <path fill="#fbf6ea" fill-opacity=".55" [attr.d]="arm.arrow" />
+                <path
+                  fill="none"
+                  stroke="#1f1a17"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  [attr.d]="arm.edge"
+                />
+              </svg>
+            </button>
+          }
+        </div>
+        <p class="printed pad-words">
+          <span aria-hidden="true">◀ ▶ </span> Exercise<br />
+          <span aria-hidden="true">▲ ▼ </span> <span id="rest-time">Rest {{ restTime() }}</span>
+        </p>
+      </div>
+
+      <div class="pills">
+        <button
+          type="button"
+          aria-controls="exercise-list"
+          aria-describedby="why"
+          [attr.aria-expanded]="listOpen()"
+          [attr.aria-disabled]="!sets"
+          (click)="sets && listOpen.set(!listOpen())"
+        >
+          <svg viewBox="0 0 72 28" width="72" height="28" aria-hidden="true">
+            <path fill="#9b7140" stroke="#1f1a17" stroke-width="2" [attr.d]="shape.slot" />
+            <path class="cut" [attr.d]="shape.pill" />
+          </svg>
+          <span>Exercises</span>
+        </button>
+        <button
+          #start
+          type="button"
+          aria-describedby="why"
+          [attr.aria-expanded]="sets && session.sets().length ? confirming() : null"
+          [attr.aria-disabled]="!canStart()"
+          (click)="startPressed()"
+        >
+          <svg viewBox="0 0 72 28" width="72" height="28" aria-hidden="true">
+            <path fill="#9b7140" stroke="#1f1a17" stroke-width="2" [attr.d]="shape.slot" />
+            <path class="cut" [attr.d]="shape.pill" />
+          </svg>
+          <span>{{ activity || !session.sets().length ? 'End session' : 'Finish early' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  @if (switching(); as target) {
+    <div #warning stickyNote [tilt]="0" role="group" tabindex="-1" aria-labelledby="warning-text">
+      <p id="warning-text">
+        You haven’t finished your sets for {{ session.exerciseName() }} ({{
+          session.setNumber() - 1
+        }}
+        of {{ session.plannedSets() }}). Switch anyway?
+      </p>
+      <button
+        type="button"
+        [attr.aria-disabled]="busy()"
+        (click)="switchTo(target.index, target.opener)"
+      >
+        Switch
+      </button>
+      <button type="button" (click)="stay(target.opener)">Stay</button>
+    </div>
+  }
+
+  @if (confirming()) {
+    @let gold = session.expectedGold();
+    <div
+      #confirmation
+      stickyNote
+      [tilt]="0"
+      role="group"
+      tabindex="-1"
+      aria-labelledby="confirm-text"
+    >
+      <p id="confirm-text">
+        You've logged {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets.
+        Finishing now pays {{ gold.completionGold + gold.prBonus }} gold (completion
+        {{ gold.completionGold }}, PR bonus {{ gold.prBonus }}). Finish the mission now?
+      </p>
+      <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
+        {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+      </button>
+      <button type="button" (click)="confirming.set(false); start.focus()">Keep training</button>
+    </div>
+  }
+
+  @if (award) {
+    <section
+      #result
+      class="result"
+      stickyNote
+      [tilt]="-1"
+      tabindex="-1"
+      aria-labelledby="result-title"
+    >
       <h2 id="result-title">Result</h2>
-      <p class="stamp">Mission complete</p>
       <p>
         {{ session.buddyName() }} earned {{ award.xp }} XP{{
           award.multiplier ? ' at ' + award.multiplier.toFixed(1) + '×' : ''
         }}.
       </p>
-      @if (session.activity(); as activity) {
+      @if (activity) {
         <p>
           Duration: {{ activity.minutes }} min.
           @if (activity.distance !== null) {
@@ -53,271 +350,54 @@
           <dt>Total gold</dt>
           <dd>{{ award.gold }}</dd>
         </dl>
+        @if (gold.prBonus) {
+          <p><strong stampBadge>New PR</strong></p>
+        }
       } @else {
         <p>You earned {{ award.gold }} gold.</p>
       }
-      @if (!session.activity()) {
+      @if (!activity) {
         <a routerLink="/record">View Strength Record</a>
       }
       <a routerLink="/today">Back to Today</a>
     </section>
-  } @else if (session.activity()) {
-    <form
-      [formGroup]="activityForm"
-      (input)="keepActivity()"
-      (ngSubmit)="finishActivity()"
-      novalidate
-    >
-      <label for="minutes">Duration (minutes)</label>
-      <input
-        id="minutes"
-        type="number"
-        inputmode="numeric"
-        formControlName="minutes"
-        [attr.aria-invalid]="showErrors() && activityForm.controls.minutes.invalid"
-        aria-describedby="minutes-error"
-      />
-      <p id="minutes-error" class="error">
-        @if (showErrors() && activityForm.controls.minutes.invalid) {
-          Enter a whole number of minutes, 1 or more.
-        }
-      </p>
+  }
 
-      <label for="distance">Distance (optional)</label>
-      <input
-        id="distance"
-        type="number"
-        inputmode="decimal"
-        step="any"
-        formControlName="distance"
-        [attr.aria-invalid]="showErrors() && activityForm.controls.distance.invalid"
-        aria-describedby="distance-error"
-      />
-      <p id="distance-error" class="error">
-        @if (showErrors() && activityForm.controls.distance.invalid) {
-          Enter a distance of 0 or more, or leave it blank.
-        }
-      </p>
-
-      <label for="distance-unit">Distance unit</label>
-      <select id="distance-unit" formControlName="distanceUnit" (change)="keepActivity()">
-        <option value="km">km</option>
-        <option value="mi">mi</option>
-      </select>
-
-      @if (failed() === 'draft') {
-        <p role="alert" class="error">Couldn't save your entry. A refresh would lose it.</p>
-      }
-      @if (failed() === 'end') {
-        <p role="alert" class="error">Couldn't save. Your mission is still open.</p>
-      }
-      <button type="submit" [attr.aria-disabled]="busy()">
-        {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
-      </button>
-    </form>
-
-    @if (!hasDuration()) {
-      <div class="exit">
-        <p>No duration entered. Ending now discards this activity and earns nothing.</p>
-        <button type="button" [attr.aria-disabled]="busy()" (click)="endSession()">
-          End session
-        </button>
-      </div>
-    }
-  } @else if (session.allSetsLogged()) {
-    <p><strong>All planned sets are logged.</strong></p>
-    @if (failed() === 'end') {
-      <p role="alert" class="error">Couldn't save. Your sets are still here.</p>
-    }
-    <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
-      {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
-    </button>
-  } @else {
-    <h2>{{ session.exerciseName() }}</h2>
-    @if (session.setNumber() > session.plannedSets()) {
-      <p>Extra set: all {{ session.plannedSets() }} planned sets are logged.</p>
-    } @else {
-      <p>Set {{ session.setNumber() }} of {{ session.plannedSets() }}</p>
-    }
-
-    <p>
-      Status: <strong class="phase">{{ phaseLabel() }}</strong>
-      @if (session.phase() === 'resting') {
-        <span role="timer">{{ countdown() }}</span>
-      }
-    </p>
-
-    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-      <label for="reps">Reps</label>
-      <input
-        id="reps"
-        type="number"
-        inputmode="numeric"
-        formControlName="reps"
-        [attr.aria-invalid]="showErrors() && form.controls.reps.invalid"
-        aria-describedby="reps-error"
-      />
-      <p id="reps-error" class="error">
-        @if (showErrors() && form.controls.reps.invalid) {
-          Enter a whole number of reps, 1 or more.
-        }
-      </p>
-
-      <label for="weight">Weight ({{ session.unit() }})</label>
-      <input
-        id="weight"
-        type="number"
-        inputmode="decimal"
-        step="any"
-        formControlName="weight"
-        [attr.aria-invalid]="showErrors() && form.controls.weight.invalid"
-        aria-describedby="weight-error"
-      />
-      <p id="weight-error" class="error">
-        @if (showErrors() && form.controls.weight.invalid) {
-          Enter a weight of 0 or more. Use 0 for an unloaded set.
-        }
-      </p>
-
-      @if (failed() === 'set') {
-        <p role="alert" class="error">Couldn't save. Your entry is still here.</p>
-      }
-
-      <!-- aria-disabled rather than disabled, so keyboard focus stays on the button. -->
-      <button type="submit" [attr.aria-disabled]="busy()">
-        @if (failed() === 'set') {
-          Retry
-        } @else {
-          @switch (session.phase()) {
-            @case ('ready') {
-              Start set
-            }
-            @case ('lifting') {
-              Log set &amp; rest
-            }
-            @case ('resting') {
-              Start next set
-            }
-          }
-        }
-      </button>
-    </form>
-
-    @let rest = session.rest();
-    <div class="rest" role="group" aria-labelledby="rest-time">
-      <p id="rest-time">Rest for {{ rest.name }}: {{ restTime() }}</p>
-      <button
-        type="button"
-        aria-label="Rest 15 seconds less"
-        [attr.aria-disabled]="busy() || rest.seconds <= restLimits.min"
-        (click)="adjustRest(-15)"
-      >
-        −15 s
-      </button>
-      <button
-        type="button"
-        aria-label="Rest 15 seconds more"
-        [attr.aria-disabled]="busy() || rest.seconds >= restLimits.max"
-        (click)="adjustRest(15)"
-      >
-        +15 s
-      </button>
-    </div>
-    @if (failed() === 'rest') {
-      <p role="alert" class="error">Couldn't change the rest time. Try again.</p>
-    }
-
-    <h3 id="exercises-title">Exercises</h3>
-    @if (session.phase() === 'lifting') {
-      <p>Log this set before switching.</p>
-    }
-    <ul class="exercises" aria-labelledby="exercises-title">
-      @for (exercise of session.exercises(); track exercise.index) {
-        <li>
-          <button
-            #choice
-            type="button"
-            [attr.aria-current]="exercise.current"
-            [attr.aria-disabled]="busy() || session.phase() === 'lifting'"
-            (click)="choose(exercise.index, choice)"
-          >
-            {{ exercise.name }}: {{ exercise.logged }} of {{ exercise.planned }} sets
-            @if (exercise.current) {
-              (current)
-            }
-          </button>
-        </li>
-      }
-    </ul>
-    @if (switching(); as target) {
-      <div #warning role="group" tabindex="-1" aria-labelledby="warning-text">
-        <p id="warning-text">
-          You haven’t finished your sets for {{ session.exerciseName() }} ({{
-            session.setNumber() - 1
-          }}
-          of {{ session.plannedSets() }}). Switch anyway?
-        </p>
-        <button
-          type="button"
-          [attr.aria-disabled]="busy()"
-          (click)="switchTo(target.index, target.opener)"
-        >
-          Switch
-        </button>
-        <button type="button" (click)="stay(target.opener)">Stay</button>
-      </div>
-    }
-    @if (failed() === 'switch') {
-      <p role="alert" class="error">Couldn't switch exercise. Try again.</p>
-    }
-
-    <div class="exit">
-      @if (failed() === 'end') {
-        <p role="alert" class="error">Couldn't save. Your mission is still open.</p>
-      }
-      @if (session.sets().length === 0) {
-        <p>No sets logged yet. Ending now earns nothing.</p>
-        <button type="button" [attr.aria-disabled]="busy()" (click)="endSession()">
-          {{ failed() === 'end' ? 'Retry' : 'End session' }}
-        </button>
-      } @else {
-        <button
-          #finishEarly
-          type="button"
-          [attr.aria-expanded]="confirming()"
-          (click)="confirming.set(true)"
-        >
-          Finish early
-        </button>
-        @if (confirming()) {
-          @let gold = session.expectedGold();
-          <div #confirmation role="group" tabindex="-1" aria-labelledby="confirm-text">
-            <p id="confirm-text">
-              You've logged {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned
-              sets. Finishing now pays {{ gold.completionGold + gold.prBonus }} gold (completion
-              {{ gold.completionGold }}, PR bonus {{ gold.prBonus }}). Finish the mission now?
-            </p>
-            <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
-              {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+  @if (sets && listOpen()) {
+    <app-paper-card id="exercise-list" kind="index">
+      <h2 id="exercises-title">Exercises</h2>
+      <ul class="exercises" aria-labelledby="exercises-title">
+        @for (exercise of session.exercises(); track exercise.index) {
+          <li>
+            <button
+              #choice
+              type="button"
+              [attr.aria-current]="exercise.current"
+              [attr.aria-disabled]="!can('left')"
+              (click)="choose(exercise.index, choice)"
+            >
+              {{ exercise.name }}: {{ exercise.logged }} of {{ exercise.planned }} sets
+              @if (exercise.current) {
+                (current)
+              }
             </button>
-            <button type="button" (click)="confirming.set(false); finishEarly.focus()">
-              Keep training
-            </button>
-          </div>
+          </li>
         }
-      }
-    </div>
+      </ul>
+    </app-paper-card>
   }
 
   @if (session.sets().length) {
-    <h2>Logged sets</h2>
-    <ol>
-      @for (set of session.sets(); track set.id) {
-        <li>
-          {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
-          {{ set.unit }}
-        </li>
-      }
-    </ol>
+    <app-paper-card kind="index" [tilt]="2">
+      <h2>Logged sets</h2>
+      <ol>
+        @for (set of session.sets(); track set.id) {
+          <li>
+            {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
+            {{ set.unit }}
+          </li>
+        }
+      </ol>
+    </app-paper-card>
   }
 }

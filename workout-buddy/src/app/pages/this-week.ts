@@ -1,3 +1,4 @@
+import { StickyNote } from '../sticky-note/sticky-note';
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { parseLocalDate, today } from '../data/dates';
@@ -11,7 +12,7 @@ const weekday = (date: string) =>
 /** This week's workouts, each of which can move to an open day or swap with another. */
 @Component({
   selector: 'app-this-week',
-  imports: [DatePipe],
+  imports: [DatePipe, StickyNote],
   templateUrl: './this-week.html',
   styleUrl: './setup.scss',
 })

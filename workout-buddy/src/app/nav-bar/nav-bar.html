@@ -1,7 +1,7 @@
 <nav aria-label="Main">
   <ul>
-    @for (link of links; track link.path) {
-      <li>
+    @for (link of links; track link.path; let i = $index) {
+      <li [style.--tab]="'url(/assets/paper/nav-tab-' + (i + 1) + '.svg)'">
         <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{
           link.label
         }}</a>

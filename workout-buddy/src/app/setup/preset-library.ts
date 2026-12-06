@@ -1,3 +1,4 @@
+import { StickyNote } from '../sticky-note/sticky-note';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -15,7 +16,7 @@ import { DayControl, presetForm, PresetForm, presetLabel, takenNames } from './s
 /** The list of workout presets, each opening into its editor. */
 @Component({
   selector: 'app-preset-library',
-  imports: [PresetEditor],
+  imports: [PresetEditor, StickyNote],
   templateUrl: './preset-library.html',
   styleUrl: '../pages/setup.scss',
   // The form objects change in place, so check whenever the page does.

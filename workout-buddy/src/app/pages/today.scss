@@ -1,6 +1,5 @@
 :host {
   display: block;
-  max-width: 24rem;
   overflow-wrap: anywhere;
 }
 
@@ -10,8 +9,8 @@
 
 dl {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.25rem 1rem;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem 1rem;
 }
 
 dd {

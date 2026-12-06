@@ -1,3 +1,7 @@
+import { sceneStyle } from './scene';
+import { StampBadge } from '../stamp-badge/stamp-badge';
+import { StickyNote } from '../sticky-note/sticky-note';
+import { PaperCard } from '../paper-card/paper-card';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { ApplicationRef, Component, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -14,11 +18,22 @@ type Action = 'load' | 'start' | 'choose';
 
 @Component({
   selector: 'app-today-page',
-  imports: [BuddyPortrait, DatePipe, DecimalPipe, ReactiveFormsModule, RouterLink],
+  host: { '[attr.style]': 'scene' },
+  imports: [
+    BuddyPortrait,
+    DatePipe,
+    DecimalPipe,
+    PaperCard,
+    ReactiveFormsModule,
+    RouterLink,
+    StickyNote,
+    StampBadge,
+  ],
   templateUrl: './today.html',
   styleUrl: './today.scss',
 })
 export class TodayPage {
+  protected readonly scene = sceneStyle('today');
   protected readonly session = inject(MissionSession);
   private readonly router = inject(Router);
   private readonly app = inject(ApplicationRef);

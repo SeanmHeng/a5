@@ -1,3 +1,7 @@
+import { sceneStyle } from './scene';
+import { StampBadge } from '../stamp-badge/stamp-badge';
+import { StickyNote } from '../sticky-note/sticky-note';
+import { PaperCard } from '../paper-card/paper-card';
 import { DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -10,25 +14,26 @@ import { MissionStore } from '../mission/mission-store';
 
 @Component({
   selector: 'app-record-page',
-  imports: [DecimalPipe, RouterLink],
+  host: { '[attr.style]': 'scene' },
+  imports: [DecimalPipe, PaperCard, RouterLink, StickyNote, StampBadge],
   template: `
     <h1>Strength Record</h1>
     @if (failed()) {
-      <p role="alert">Couldn't open your records.</p>
+      <p stickyNote="pink" role="alert">Couldn't open your records.</p>
       <button type="button" (click)="load()">Retry</button>
     } @else if (!ready()) {
       <p>Loading…</p>
     } @else {
-      <p>
+      <p stickyNote="blue">
         Scored: sets with weight above 0 and 1 to 10 reps, estimated as weight × (1 + reps ÷ 30). A
         single counts at its weight. Other sets are "Logged only". Values are in {{ unit }}.
       </p>
       @for (row of rows(); track row.exerciseId) {
-        <section>
+        <app-paper-card kind="index">
           <h2>{{ row.name }}</h2>
           @if (row.record; as r) {
             <p>
-              <strong>{{ r.stamp }}</strong>
+              <strong stampBadge>{{ r.stamp }}</strong>
             </p>
             <dl>
               <dt>Personal record</dt>
@@ -42,12 +47,14 @@ import { MissionStore } from '../mission/mission-store';
               <dd>{{ r.gain > 0 ? '+' : '' }}{{ shown(r.gain) | number: '1.1-1' }} {{ unit }}</dd>
             </dl>
           } @else {
-            <p>No scored set yet. A weighted set of 1 to 10 reps sets your baseline.</p>
+            <p stickyNote="blue">
+              No scored set yet. A weighted set of 1 to 10 reps sets your baseline.
+            </p>
           }
           @if (row.loggedOnly) {
             <p>Logged only: {{ row.loggedOnly }} {{ row.loggedOnly === 1 ? 'set' : 'sets' }}.</p>
           }
-        </section>
+        </app-paper-card>
       } @empty {
         <p>
           Nothing logged yet. Finish a mission with a weighted set to set a baseline.
@@ -59,7 +66,6 @@ import { MissionStore } from '../mission/mission-store';
   styles: `
     :host {
       display: block;
-      max-width: 24rem;
       overflow-wrap: anywhere;
     }
 
@@ -76,6 +82,7 @@ import { MissionStore } from '../mission/mission-store';
   `,
 })
 export class StrengthRecordPage {
+  protected readonly scene = sceneStyle('record');
   private readonly players = inject(PlayerStore);
   private readonly missions = inject(MissionStore);
   protected unit: Unit = 'lb';

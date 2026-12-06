@@ -5,7 +5,7 @@
     <li>
       <button
         type="button"
-        class="preset"
+        class="preset luggage"
         [attr.aria-expanded]="openPreset() === preset"
         (click)="toggle(preset)"
       >
@@ -21,7 +21,7 @@
           (remove)="remove(i, addButton)"
         />
         @if (refused() === preset && refusal()(preset); as why) {
-          <p role="alert" class="error">{{ why }}</p>
+          <p stickyNote="pink" role="alert">{{ why }}</p>
         }
       }
     </li>

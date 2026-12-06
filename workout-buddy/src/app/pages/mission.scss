@@ -1,99 +1,304 @@
 :host {
   display: block;
-  max-width: 24rem;
+  /* The console is the scene, so the cardboard tiles instead of stretching. */
+  background-size: auto, auto, 256px, 256px;
+  background-repeat: repeat;
 }
 
 label {
   display: block;
-  margin-bottom: 0.25rem;
-}
-
-input,
-select,
-button {
-  box-sizing: border-box;
-  width: 100%;
-  font: inherit;
 }
 
 input,
 select {
-  padding: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.25rem 0.5rem;
+  font: inherit;
   font-size: 1.5rem;
 }
 
-.error {
-  margin: 0.25rem 0 0.75rem;
-  min-height: 1.25rem;
-  color: #a40000;
+select {
+  font-size: 1.1rem;
 }
 
-button {
-  padding: 1rem;
-  font-size: 1.25rem;
-  font-weight: bold;
+.console p {
+  margin: 0;
+}
+
+/* A handheld cut from a cardboard box, taped to the page. */
+.console {
+  position: relative;
+  max-width: 22rem;
+  margin: 2rem auto 1.5rem;
+  padding: 1.25rem 1.75rem 2.5rem 1rem;
+  /* 9-slice, so the rounded corner keeps its shape however tall the console grows. */
+  border: 0 solid;
+  border-image: url(/assets/console/console-body.svg) 24 104 104 24 fill / 24px 104px 104px 24px;
+}
+
+/* Decoration: lolly sticks through slots in the sides, a crank, and tape on top. */
+.console::before,
+.console::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.console::before {
+  top: 7.5rem;
+  left: -0.75rem;
+  right: -0.5rem;
+  height: 2rem;
+  background:
+    url(/assets/console/lolly-stick.svg) left center / 3.5rem 0.5rem no-repeat,
+    url(/assets/console/lolly-stick.svg) right 1rem center / 3.5rem 0.5rem no-repeat,
+    url(/assets/cardboard/crank.svg) right center / 2rem 1.5rem no-repeat,
+    url(/assets/cardboard/slot.svg) left 0.6rem center / 0.6rem 2rem no-repeat,
+    url(/assets/cardboard/slot.svg) right 1.6rem center / 0.6rem 2rem no-repeat;
+}
+
+.console::after {
+  top: -0.8rem;
+  left: 50%;
+  width: 6rem;
+  height: 1.6rem;
+  translate: -50% 0;
+  background: url(/assets/tape/tape-3.svg) center / 100% 100% no-repeat;
+}
+
+/* The recessed paper screen. Text sits on paper, never on the scene. */
+.screen {
+  position: relative;
+  padding: 0 0.25rem;
+  border: solid;
+  border-width: 23px 27px 26px 26px;
+  border-image: url(/assets/console/console-screen-bezel.svg) 32 38 36 36 stretch;
+  background: var(--screen) padding-box;
+  box-shadow: inset 6px 6px 0 rgb(31 26 23 / 0.35);
+}
+
+.top,
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  min-height: 2.25rem;
+}
+
+.exercise {
+  font-family: var(--hand);
+  font-size: 1.3rem;
+}
+
+/* The backdrop strip: one 480 × 300 panel per exercise, tiled. */
+.scene {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 8rem;
+  margin: 0 -0.25rem;
+  background: url(/assets/mission/mission-strip.webp) calc(var(--panel) * -12.8rem) 0 / auto 100%
+    repeat-x;
+}
+
+.scene app-buddy-portrait {
+  width: 4.5rem;
 }
 
 [role='timer'] {
-  margin-left: 0.5rem;
-  font-size: 1.5rem;
+  margin-left: auto;
+  font-size: 2rem;
+  font-weight: bold;
 }
 
-button[aria-disabled='true'] {
+/* Clear of the scene, so the stamp's ink sits on paper. */
+.stamp {
+  margin: 0.5rem 0;
+}
+
+.why {
+  min-height: 1.2em;
+  padding-bottom: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.console > [role='alert'] {
+  margin: -1.5rem 0.5rem 0;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  font-family: var(--hand);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.power {
+  width: 1rem;
+  height: 1rem;
+  background: url(/assets/console/power-light.svg) center / contain;
+}
+
+.notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 0.75rem;
+  align-items: start;
+}
+
+.notes [stickynote] {
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.5rem;
+}
+
+.notes .error {
+  font-size: 0.9rem;
+}
+
+.pad-and-buttons {
+  display: grid;
+  grid-template: 'pad a' 'pad b' 'words words' / 152px 1fr;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* Paper cutouts glued on: the shape is the button, its word is printed beside it. */
+.console button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--stamp);
+  line-height: 1.1;
+}
+
+.console button span {
+  color: var(--ink);
+}
+
+.console button:active .shadow {
+  display: none;
+}
+
+/* Greyed out but still there, so the console never jumps. */
+[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
 
+.console [aria-disabled='true'] {
+  color: var(--muted);
+}
+
+.cut {
+  fill: currentColor;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.a {
+  grid-area: a;
+}
+
+.b {
+  grid-area: b;
+}
+
+.a span,
+.b span {
+  padding: 0.1rem 0.4rem;
+  border: 2px solid var(--ink);
+  background: var(--card);
+}
+
+.pad {
+  grid-area: pad;
+  position: relative;
+  height: 152px;
+  color: var(--ink-soft);
+}
+
+.pad svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pad .cut {
+  stroke: none;
+}
+
+.console .pad button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  color: inherit;
+}
+
+.printed {
+  grid-area: words;
+  font-family: var(--hand);
+}
+
+.pills {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  margin-top: 0.75rem;
+}
+
+.console .pills button {
+  color: var(--ink-soft);
+}
+
+.pills svg {
+  rotate: -15deg;
+}
+
+[role='group'] button,
+.exercises button {
+  margin: 0.5rem 0.5rem 0 0;
+  padding: 0.4rem 0.75rem;
+}
+
 .exercises {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.exit {
-  margin-top: 1.5rem;
+.exercises button {
+  width: 100%;
+  text-align: left;
 }
 
-select {
-  margin-bottom: 0.75rem;
-}
-
-.rest {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  margin-top: 1rem;
-}
-
-.rest p {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
-.rest button {
-  padding: 0.5rem;
-  font-size: 1rem;
+.exercises [aria-current='true'] {
+  background: var(--note-yellow);
 }
 
 .result a {
-  display: block;
-  padding: 0.5rem 0;
-}
-
-[role='group'] button,
-.exercises button,
-.exit button {
-  margin-bottom: 0.5rem;
-  padding: 0.5rem;
-  font-size: 1rem;
-}
-
-button[aria-current='true'] {
-  border: 3px solid;
-}
-
-.result {
-  padding: 1rem;
-  border: 2px solid;
+  display: inline-block;
+  margin: 0.75rem 0.5rem 0 0;
+  padding: 0.4rem 0.75rem;
+  border: 3px solid var(--ink);
+  background: var(--accent);
+  box-shadow: 0.2rem 0.2rem 0 var(--ink);
+  color: var(--ink);
+  text-decoration: none;
 }
 
 .gold {
@@ -104,15 +309,4 @@ button[aria-current='true'] {
 
 .gold dd {
   margin: 0;
-}
-
-.stamp {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border: 4px double #a40000;
-  color: #a40000;
-  font-size: 1.5rem;
-  font-weight: bold;
-  text-transform: uppercase;
-  transform: rotate(-4deg);
 }

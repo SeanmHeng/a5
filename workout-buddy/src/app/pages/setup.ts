@@ -1,3 +1,6 @@
+import { sceneStyle } from './scene';
+import { StickyNote } from '../sticky-note/sticky-note';
+import { PaperCard } from '../paper-card/paper-card';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,11 +17,13 @@ const UNITS: Unit[] = ['lb', 'kg'];
 
 @Component({
   selector: 'app-setup-page',
-  imports: [BuddyPortrait, PresetLibrary, ReactiveFormsModule, WeekPlanner],
+  host: { '[attr.style]': 'scene' },
+  imports: [BuddyPortrait, PaperCard, PresetLibrary, ReactiveFormsModule, WeekPlanner, StickyNote],
   templateUrl: './setup.html',
   styleUrl: './setup.scss',
 })
 export class SetupPage {
+  protected readonly scene = sceneStyle('setup');
   private readonly players = inject(PlayerStore);
   private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

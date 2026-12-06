@@ -2,7 +2,7 @@
 
 @if (!ready()) {
   @if (failed()) {
-    <p role="alert" class="error">Couldn't open Today.</p>
+    <p stickyNote="pink" role="alert">Couldn't open Today.</p>
     <button type="button" (click)="load()">Retry</button>
   } @else {
     <p>Loading…</p>
@@ -20,10 +20,14 @@
   <p><a routerLink="/profile">Profile</a></p>
 
   <dl>
-    <dt>Streak</dt>
-    <dd class="streak">{{ session.streak() }}</dd>
-    <dt>Multiplier</dt>
-    <dd class="multiplier">{{ session.multiplier() | number: '1.1-1' }}×</dd>
+    <div stickyNote="yellow" [tilt]="-1">
+      <dt>Streak</dt>
+      <dd class="streak">{{ session.streak() }}</dd>
+    </div>
+    <div stickyNote="green" [tilt]="1.5">
+      <dt>Multiplier</dt>
+      <dd class="multiplier">{{ session.multiplier() | number: '1.1-1' }}×</dd>
+    </div>
   </dl>
 
   @if (session.activeMission(); as active) {
@@ -31,53 +35,61 @@
     <a routerLink="/mission">Resume mission</a>
   }
   @if (failed() === 'start') {
-    <p role="alert" class="error">Couldn't start your mission. Try again.</p>
+    <p stickyNote="pink" role="alert">Couldn't start your mission. Try again.</p>
   }
 
-  @if (workout(); as workout) {
-    <h2>{{ workout.name }}</h2>
-    <ul>
-      @for (exercise of workout.exercises; track exercise.exerciseId) {
-        <li>
-          {{ session.exerciseNameFor(exercise.exerciseId) }}: {{ exercise.sets }}
-          {{ exercise.sets === 1 ? 'set' : 'sets' }}
-        </li>
-      }
-    </ul>
+  <app-paper-card kind="panel" [class.flip]="!workout()">
+    @if (workout(); as workout) {
+      <h2>{{ workout.name }}</h2>
+      <ul>
+        @for (exercise of workout.exercises; track exercise.exerciseId) {
+          <li>
+            {{ session.exerciseNameFor(exercise.exerciseId) }}: {{ exercise.sets }}
+            {{ exercise.sets === 1 ? 'set' : 'sets' }}
+          </li>
+        }
+      </ul>
 
-    @if (session.scheduledMission()?.status === 'completed') {
-      <p><strong>Mission complete</strong></p>
-    } @else if (!started()) {
-      @if (!session.activeMission()) {
-        <button type="button" class="scheduled" [attr.aria-disabled]="busy()" (click)="embark()">
-          {{ failed() === 'start' ? 'Retry' : 'Embark on mission' }}
-        </button>
+      @if (session.scheduledMission()?.status === 'completed') {
+        <p><strong stampBadge>Mission complete</strong></p>
+      } @else if (!started()) {
+        @if (!session.activeMission()) {
+          <button type="button" class="scheduled" [attr.aria-disabled]="busy()" (click)="embark()">
+            {{ failed() === 'start' ? 'Retry' : 'Embark on mission' }}
+          </button>
+        }
+        @if (otherPresets().length) {
+          <details #menu class="swap">
+            <summary>Choose different workout</summary>
+            <p>For today only. Your weekly plan stays the same.</p>
+            <ul class="choices">
+              @for (preset of otherPresets(); track preset.id) {
+                <li>
+                  <button
+                    type="button"
+                    [attr.aria-disabled]="busy()"
+                    (click)="choose(preset, menu)"
+                  >
+                    {{ preset.name }}
+                  </button>
+                </li>
+              }
+            </ul>
+          </details>
+        }
+        @if (failed() === 'choose') {
+          <p stickyNote="pink" role="alert">Couldn't change today's workout. Try again.</p>
+        }
       }
-      @if (otherPresets().length) {
-        <details #menu class="swap">
-          <summary>Choose different workout</summary>
-          <p>For today only. Your weekly plan stays the same.</p>
-          <ul class="choices">
-            @for (preset of otherPresets(); track preset.id) {
-              <li>
-                <button type="button" [attr.aria-disabled]="busy()" (click)="choose(preset, menu)">
-                  {{ preset.name }}
-                </button>
-              </li>
-            }
-          </ul>
-        </details>
-      }
-      @if (failed() === 'choose') {
-        <p role="alert" class="error">Couldn't change today's workout. Try again.</p>
+    } @else {
+      <h2>Rest day</h2>
+      @if (nextDay(); as next) {
+        <p stickyNote="blue">
+          Next workout: {{ next.name }} on {{ next.date | date: 'EEEE, MMMM d' }}.
+        </p>
       }
     }
-  } @else {
-    <h2>Rest day</h2>
-    @if (nextDay(); as next) {
-      <p>Next workout: {{ next.name }} on {{ next.date | date: 'EEEE, MMMM d' }}.</p>
-    }
-  }
+  </app-paper-card>
 
   <details class="add">
     <summary>Add mission</summary>
@@ -145,6 +157,7 @@
     <ul class="done">
       @for (mission of session.completedToday(); track mission.id) {
         <li>
+          <span stampBadge>Done</span>
           {{ mission.workout.name }}
           @if (isExtra(mission)) {
             (extra)

@@ -1,3 +1,4 @@
+import { StampBadge } from '../stamp-badge/stamp-badge';
 import { Component, computed, input, output } from '@angular/core';
 import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
 import { Buddy } from '../data/buddies';
@@ -7,7 +8,7 @@ import { BuddyTotals } from '../data/stats';
 /** One buddy's level, XP and missions together, or its price while locked. */
 @Component({
   selector: 'app-buddy-card',
-  imports: [BuddyPortrait],
+  imports: [BuddyPortrait, StampBadge],
   template: `
     <section [attr.aria-label]="buddy().name + ' card'">
       <app-buddy-portrait [buddy]="buddy().id" />
@@ -24,7 +25,7 @@ import { BuddyTotals } from '../data/stats';
           <dd>{{ t.together }}</dd>
         </dl>
         @if (equipped()) {
-          <p><strong>Equipped</strong></p>
+          <p><strong stampBadge>Equipped</strong></p>
         } @else {
           <button type="button" (click)="equip.emit()">Equip</button>
         }
@@ -34,8 +35,21 @@ import { BuddyTotals } from '../data/stats';
     </section>
   `,
   styles: `
+    /* A trading card: the art sits in the frame's window, which is a hole in its top border. */
     :host {
       display: block;
+      box-sizing: border-box;
+      max-width: 15rem;
+      margin: 1rem auto 0;
+      padding: 0 0.25rem;
+      border: solid;
+      border-width: 156px 26px 28px;
+      border-image: url(/assets/stickers/trading-card-frame.svg) 156 26 28 fill stretch;
+    }
+
+    app-buddy-portrait {
+      width: 5.5rem;
+      margin: -126px auto 20px;
     }
 
     dl {

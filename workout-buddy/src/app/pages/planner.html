@@ -1,6 +1,8 @@
 <h1>Planner</h1>
 
-<app-this-week />
+<app-paper-card>
+  <app-this-week />
+</app-paper-card>
 
 <h2>Recurring plan</h2>
 
@@ -10,48 +12,56 @@
   @let week = form.controls.week;
   @let effective = parseDate(starts()) | date: 'EEEE, MMMM d';
 
-  <p>
+  <p stickyNote="blue">
     Changes to your week start <strong>{{ effective }}</strong>. This week stays as it is.
   </p>
 
   <form [formGroup]="form" novalidate>
-    <app-preset-library
-      [presets]="presets"
-      [week]="week.controls"
-      [showErrors]="showErrors()"
-      [refusal]="refusal"
-    />
+    <app-paper-card [tilt]="3" [tape]="2" [tapeX]="35">
+      <app-preset-library
+        [presets]="presets"
+        [week]="week.controls"
+        [showErrors]="showErrors()"
+        [refusal]="refusal"
+      />
+    </app-paper-card>
 
-    <h2 id="week-title">Your week from {{ effective }}</h2>
-    <app-week-planner
-      aria-labelledby="week-title"
-      [presets]="presets.controls"
-      [week]="week.controls"
-      [invalid]="showErrors() && week.hasError('noTrainingDay')"
-    />
+    <app-paper-card [tilt]="-4" [tape]="3">
+      <h2 id="week-title">Your week from {{ effective }}</h2>
+      <app-week-planner
+        aria-labelledby="week-title"
+        [presets]="presets.controls"
+        [week]="week.controls"
+        [invalid]="showErrors() && week.hasError('noTrainingDay')"
+      />
+    </app-paper-card>
 
     @if (showErrors() && week.hasError('noTrainingDay')) {
-      <p role="alert" class="error">Put a preset on at least one day.</p>
+      <p stickyNote="pink" role="alert">Put a preset on at least one day.</p>
     } @else if (showErrors() && form.invalid) {
-      <p role="alert" class="error">Fix the marked entries to save.</p>
+      <p stickyNote="pink" role="alert">Fix the marked entries to save.</p>
     }
     @if (failed() === 'save') {
-      <p role="alert" class="error">Couldn't save. Your entries are still here.</p>
+      <p stickyNote="pink" role="alert">Couldn't save. Your entries are still here.</p>
     }
-    <p role="status">
-      @if (notice() === 'saved') {
-        Saved. Your new week starts {{ effective }}.
-      } @else if (notice() === 'newWeek') {
-        It's a new week, so nothing was saved yet. Changes now start {{ effective }}.
+    <div role="status">
+      @if (notice()) {
+        <p stickyNote="green">
+          @if (notice() === 'saved') {
+            Saved. Your new week starts {{ effective }}.
+          } @else if (notice() === 'newWeek') {
+            It's a new week, so nothing was saved yet. Changes now start {{ effective }}.
+          }
+        </p>
       }
-    </p>
+    </div>
     <!-- Not a submit button, so pressing Enter in a field can't save early. -->
     <button type="button" class="save" [attr.aria-disabled]="busy()" (click)="save()">
       {{ failed() === 'save' ? 'Retry' : 'Save changes from next week' }}
     </button>
   </form>
 } @else if (failed()) {
-  <p role="alert" class="error">Couldn't open Planner.</p>
+  <p stickyNote="pink" role="alert">Couldn't open Planner.</p>
   <button type="button" (click)="load()">Retry</button>
 } @else {
   <p>Loading…</p>

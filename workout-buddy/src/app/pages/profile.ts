@@ -1,3 +1,6 @@
+import { sceneStyle } from './scene';
+import { StickyNote } from '../sticky-note/sticky-note';
+import { PaperCard } from '../paper-card/paper-card';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { BUDDIES, SECOND_BUDDY_COST } from '../data/buddies';
@@ -10,44 +13,49 @@ import { MissionSession } from '../mission/mission-session';
 
 @Component({
   selector: 'app-profile-page',
-  imports: [RouterLink],
+  host: { '[attr.style]': 'scene' },
+  imports: [PaperCard, RouterLink, StickyNote],
   template: `
     <h1>Profile</h1>
 
     @if (unit(); as current) {
-      <fieldset>
-        <legend>Units</legend>
-        @for (u of units; track u) {
-          <label>
-            <input type="radio" name="unit" [checked]="u === current" (change)="setUnit(u)" />
-            {{ u }}
-          </label>
-        }
-        <p>Saved sets keep the unit they were logged in. Weights are shown in {{ current }}.</p>
-      </fieldset>
-
-      <fieldset>
-        <legend>Equipped buddy</legend>
-        @for (buddy of buddies; track buddy.id) {
-          @if (owned().includes(buddy.id)) {
+      <app-paper-card>
+        <fieldset>
+          <legend>Units</legend>
+          @for (u of units; track u) {
             <label>
-              <input
-                type="radio"
-                name="buddy"
-                [checked]="buddy.id === equipped()"
-                (change)="equip(buddy.id)"
-              />
-              {{ buddy.name }}
+              <input type="radio" name="unit" [checked]="u === current" (change)="setUnit(u)" />
+              {{ u }}
             </label>
-          } @else {
-            <p>
-              {{ buddy.name }}: locked, {{ cost }} gold.
-              <a routerLink="/stats">Unlock on Game Stats</a>
-            </p>
           }
-        }
-        <p>A change applies from the next mission. A mission in progress keeps its buddy.</p>
-      </fieldset>
+          <p>Saved sets keep the unit they were logged in. Weights are shown in {{ current }}.</p>
+        </fieldset>
+      </app-paper-card>
+
+      <app-paper-card [tilt]="3" [tape]="2" [tapeX]="35">
+        <fieldset>
+          <legend>Equipped buddy</legend>
+          @for (buddy of buddies; track buddy.id) {
+            @if (owned().includes(buddy.id)) {
+              <label>
+                <input
+                  type="radio"
+                  name="buddy"
+                  [checked]="buddy.id === equipped()"
+                  (change)="equip(buddy.id)"
+                />
+                {{ buddy.name }}
+              </label>
+            } @else {
+              <p>
+                {{ buddy.name }}: locked, {{ cost }} gold.
+                <a routerLink="/stats">Unlock on Game Stats</a>
+              </p>
+            }
+          }
+          <p>A change applies from the next mission. A mission in progress keeps its buddy.</p>
+        </fieldset>
+      </app-paper-card>
 
       <p><a routerLink="/planner">Edit workouts and the week</a> (changes start next week)</p>
 
@@ -71,34 +79,41 @@ import { MissionSession } from '../mission/mission-session';
       </label>
       <p>Some browsers can't vibrate, including Safari on iPhone.</p>
     }
-    <p>Clearing your browser's data erases all progress. Nothing is saved anywhere else.</p>
-    <section aria-labelledby="aids">
-      <h2 id="aids">Testing aids</h2>
-      <label>
-        Pretend today is
-        <input
-          type="date"
-          [value]="pretend()"
-          (change)="pretendChanged($any($event.target).value)"
-        />
-      </label>
-      <button type="button" (click)="pretendChanged('')">Use the real date</button>
-      <p>Today is {{ pretend() ? 'pretend' : 'real' }}: {{ day() }}.</p>
-      <label>
-        <input
-          type="checkbox"
-          [checked]="short()"
-          (change)="shortChanged($any($event.target).checked)"
-        />
-        Every rest lasts 10 seconds
-      </label>
-    </section>
-    <p role="status">{{ message() }}</p>
+    <p stickyNote="pink" [tilt]="-1">
+      Clearing your browser's data erases all progress. Nothing is saved anywhere else.
+    </p>
+    <app-paper-card kind="graph" [tilt]="-4" [tape]="3">
+      <section aria-labelledby="aids">
+        <h2 id="aids">Testing aids</h2>
+        <label>
+          Pretend today is
+          <input
+            type="date"
+            [value]="pretend()"
+            (change)="pretendChanged($any($event.target).value)"
+          />
+        </label>
+        <button type="button" (click)="pretendChanged('')">Use the real date</button>
+        <p>Today is {{ pretend() ? 'pretend' : 'real' }}: {{ day() }}.</p>
+        <label>
+          <input
+            type="checkbox"
+            [checked]="short()"
+            (change)="shortChanged($any($event.target).checked)"
+          />
+          Every rest lasts 10 seconds
+        </label>
+      </section>
+    </app-paper-card>
+    <div role="status">
+      @if (message()) {
+        <p stickyNote="green">{{ message() }}</p>
+      }
+    </div>
   `,
   styles: `
     :host {
       display: block;
-      max-width: 24rem;
     }
 
     label {
@@ -108,6 +123,7 @@ import { MissionSession } from '../mission/mission-session';
   `,
 })
 export class ProfilePage {
+  protected readonly scene = sceneStyle('profile');
   private readonly session = inject(MissionSession);
   /** `undefined` until loaded. */
   protected readonly vibration = signal<boolean | undefined>(undefined);

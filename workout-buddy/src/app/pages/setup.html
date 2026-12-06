@@ -1,76 +1,84 @@
 <h1>Setup</h1>
 
 <form [formGroup]="form" novalidate>
-  <fieldset aria-describedby="buddy-error">
-    <legend>Pick your buddy</legend>
-    <p>Both earn rewards the same way.</p>
-    <div class="buddies">
-      @for (buddy of buddies; track buddy.id) {
-        @let missing = showErrors() && form.controls.buddyId.invalid;
-        <label class="buddy">
-          <app-buddy-portrait [buddy]="buddy.id" />
+  <app-paper-card>
+    <fieldset aria-describedby="buddy-error">
+      <legend>Pick your buddy</legend>
+      <p stickyNote="blue" [tilt]="-1">Both earn rewards the same way.</p>
+      <div class="buddies">
+        @for (buddy of buddies; track buddy.id) {
+          @let missing = showErrors() && form.controls.buddyId.invalid;
+          <label class="buddy sticker">
+            <app-buddy-portrait [buddy]="buddy.id" />
+            <input
+              type="radio"
+              name="buddy"
+              [value]="buddy.id"
+              [formControl]="form.controls.buddyId"
+              [attr.aria-invalid]="missing"
+              [attr.data-invalid]="missing"
+            />
+            {{ buddy.name }}
+          </label>
+        }
+      </div>
+      <p id="buddy-error" class="error">
+        @if (showErrors() && form.controls.buddyId.invalid) {
+          Pick a buddy.
+        }
+      </p>
+    </fieldset>
+  </app-paper-card>
+
+  <app-paper-card [tilt]="2" [tape]="4" [tapeX]="30">
+    <fieldset aria-describedby="unit-error">
+      <legend>Weight unit</legend>
+      <p>Used for your whole profile.</p>
+      @for (unit of units; track unit) {
+        @let missing = showErrors() && form.controls.unit.invalid;
+        <label class="unit">
           <input
             type="radio"
-            name="buddy"
-            [value]="buddy.id"
-            [formControl]="form.controls.buddyId"
+            name="unit"
+            [value]="unit"
+            [formControl]="form.controls.unit"
             [attr.aria-invalid]="missing"
             [attr.data-invalid]="missing"
           />
-          {{ buddy.name }}
+          {{ unit }}
         </label>
       }
-    </div>
-    <p id="buddy-error" class="error">
-      @if (showErrors() && form.controls.buddyId.invalid) {
-        Pick a buddy.
-      }
-    </p>
-  </fieldset>
+      <p id="unit-error" class="error">
+        @if (showErrors() && form.controls.unit.invalid) {
+          Choose lb or kg.
+        }
+      </p>
+    </fieldset>
+  </app-paper-card>
 
-  <fieldset aria-describedby="unit-error">
-    <legend>Weight unit</legend>
-    <p>Used for your whole profile.</p>
-    @for (unit of units; track unit) {
-      @let missing = showErrors() && form.controls.unit.invalid;
-      <label class="unit">
-        <input
-          type="radio"
-          name="unit"
-          [value]="unit"
-          [formControl]="form.controls.unit"
-          [attr.aria-invalid]="missing"
-          [attr.data-invalid]="missing"
-        />
-        {{ unit }}
-      </label>
-    }
-    <p id="unit-error" class="error">
-      @if (showErrors() && form.controls.unit.invalid) {
-        Choose lb or kg.
-      }
-    </p>
-  </fieldset>
+  <app-paper-card [tilt]="-4" [tape]="3" [tapeX]="65">
+    <app-preset-library [presets]="presets" [week]="week.controls" [showErrors]="showErrors()" />
+  </app-paper-card>
 
-  <app-preset-library [presets]="presets" [week]="week.controls" [showErrors]="showErrors()" />
-
-  <h2 id="week-title">Your week</h2>
-  <app-week-planner
-    aria-labelledby="week-title"
-    [presets]="presets.controls"
-    [week]="week.controls"
-    [invalid]="showErrors() && week.hasError('noTrainingDay')"
-  />
+  <app-paper-card [tilt]="3" [tape]="2">
+    <h2 id="week-title">Your week</h2>
+    <app-week-planner
+      aria-labelledby="week-title"
+      [presets]="presets.controls"
+      [week]="week.controls"
+      [invalid]="showErrors() && week.hasError('noTrainingDay')"
+    />
+  </app-paper-card>
 
   @if (showErrors() && presets.length === 0) {
-    <p role="alert" class="error">Add at least one workout preset.</p>
+    <p stickyNote="pink" role="alert">Add at least one workout preset.</p>
   } @else if (showErrors() && week.hasError('noTrainingDay')) {
-    <p role="alert" class="error">Put a preset on at least one day.</p>
+    <p stickyNote="pink" role="alert">Put a preset on at least one day.</p>
   } @else if (showErrors() && form.invalid) {
-    <p role="alert" class="error">Fix the marked entries to save.</p>
+    <p stickyNote="pink" role="alert">Fix the marked entries to save.</p>
   }
   @if (failed()) {
-    <p role="alert" class="error">Couldn't save. Your entries are still here.</p>
+    <p stickyNote="pink" role="alert">Couldn't save. Your entries are still here.</p>
   }
   <!-- Not a submit button, so pressing Enter in a field can't finish setup early. -->
   <button type="button" class="save" [attr.aria-disabled]="busy()" (click)="save()">

@@ -12,12 +12,10 @@
 }
 
 .tag {
-  box-sizing: border-box;
+  display: flex;
+  align-items: center;
   max-width: 100%;
-  padding: 0.5rem 0.75rem;
-  border: 2px solid #222;
-  background: #fff3c4;
-  box-shadow: 3px 3px 0 #222;
+  padding: 0 0.25rem;
   overflow-wrap: anywhere;
   cursor: grab;
   user-select: none;
@@ -35,8 +33,11 @@ ul {
 
 .day {
   position: relative;
-  padding: 0.375rem;
-  border-bottom: 1px solid #999;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  padding: 0.375rem 0;
+  border-bottom: 2px solid #bcd4ea; /* a ruled line */
 }
 
 /* Takes no room in the day, so dragging over one doesn't move the others. */
@@ -52,9 +53,14 @@ ul {
   outline-offset: -3px;
 }
 
+/* The day names sit in the planner's red margin. */
 label {
-  display: block;
-  margin-bottom: 0.25rem;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  margin-right: 0.5rem;
+  border-right: 2px solid #e57373;
+  font-size: 0.9rem;
   font-weight: bold;
 }
 

@@ -1,3 +1,6 @@
+import { sceneStyle } from './scene';
+import { StickyNote } from '../sticky-note/sticky-note';
+import { PaperCard } from '../paper-card/paper-card';
 import { DatePipe } from '@angular/common';
 import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -15,11 +18,21 @@ const list = new Intl.ListFormat('en-US');
 /** Edits the preset library and the weekly split. The split changes next Monday. */
 @Component({
   selector: 'app-planner-page',
-  imports: [DatePipe, PresetLibrary, ReactiveFormsModule, ThisWeek, WeekPlanner],
+  host: { '[attr.style]': 'scene' },
+  imports: [
+    DatePipe,
+    PaperCard,
+    PresetLibrary,
+    ReactiveFormsModule,
+    ThisWeek,
+    WeekPlanner,
+    StickyNote,
+  ],
   templateUrl: './planner.html',
   styleUrl: './setup.scss',
 })
 export class PlannerPage {
+  protected readonly scene = sceneStyle('planner');
   private readonly players = inject(PlayerStore);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly library = viewChild(PresetLibrary);
