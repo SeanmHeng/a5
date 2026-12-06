@@ -1,7 +1,154 @@
-import { Component } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
+import { BuddyCard } from '../buddy-card/buddy-card';
+import { BuddyPortrait } from '../buddy-portrait/buddy-portrait';
+import { BUDDIES, SECOND_BUDDY_COST } from '../data/buddies';
+import { today } from '../data/dates';
+import { BuddyId, Mission, Purchase } from '../data/models';
+import { PlayerStore } from '../data/player-store';
+import { multiplier, streak } from '../data/rules';
+import { buddyTotals, totals } from '../data/stats';
+import { MissionStore } from '../mission/mission-store';
 
 @Component({
   selector: 'app-stats-page',
-  template: '<h1>Game Stats</h1>',
+  imports: [BuddyCard, BuddyPortrait, DecimalPipe],
+  template: `
+    <h1>Game Stats</h1>
+    @if (failed()) {
+      <p role="alert">Couldn't open Game Stats.</p>
+      <button type="button" (click)="load()">Retry</button>
+    } @else if (!ready()) {
+      <p>Loading…</p>
+    } @else {
+      <dl>
+        <dt>Gold available</dt>
+        <dd>{{ sums().gold }}</dd>
+        <dt>Gold earned, lifetime</dt>
+        <dd>{{ sums().lifetimeGold }}</dd>
+        <dt>XP earned, lifetime</dt>
+        <dd>{{ sums().lifetimeXp }}</dd>
+        <dt>Missions completed</dt>
+        <dd>{{ sums().missions }}</dd>
+        <dt>Streak</dt>
+        <dd>{{ run() }}</dd>
+        <dt>Multiplier</dt>
+        <dd>{{ bonus() | number: '1.1-1' }}×</dd>
+        <dt>Buddies claimed</dt>
+        <dd>{{ owned().length }} of {{ buddies.length }}</dd>
+      </dl>
+
+      <h2>Buddies</h2>
+      <div class="portraits">
+        @for (buddy of buddies; track buddy.id) {
+          <button
+            type="button"
+            [attr.aria-pressed]="buddy.id === selected()"
+            (click)="selected.set(buddy.id)"
+          >
+            <app-buddy-portrait [buddy]="buddy.id" />
+            {{ buddy.name }}{{ owned().includes(buddy.id) ? '' : ' (locked)' }}
+          </button>
+        }
+      </div>
+      <app-buddy-card
+        [buddy]="card().buddy"
+        [totals]="card().totals"
+        [equipped]="card().buddy.id === equipped()"
+        [cost]="cost"
+        (equip)="equip(card().buddy.id)"
+      />
+    }
+    <p role="status">{{ message() }}</p>
+  `,
+  styles: `
+    :host {
+      display: block;
+      max-width: 24rem;
+      overflow-wrap: anywhere;
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.25rem 1rem;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: bold;
+    }
+
+    .portraits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+
+    .portraits button {
+      padding: 0.5rem;
+      font: inherit;
+    }
+
+    [aria-pressed='true'] {
+      outline: 3px solid;
+    }
+  `,
 })
-export class GameStatsPage {}
+export class GameStatsPage {
+  private readonly players = inject(PlayerStore);
+  private readonly missions = inject(MissionStore);
+  protected readonly buddies = BUDDIES;
+  protected readonly cost = SECOND_BUDDY_COST;
+  private readonly history = signal<Mission[]>([]);
+  private readonly purchases = signal<Purchase[]>([]);
+  protected readonly owned = signal<BuddyId[]>([]);
+  protected readonly equipped = signal<BuddyId>('buddy-1');
+  protected readonly selected = signal<BuddyId | null>(null);
+  protected readonly ready = signal(false);
+  protected readonly failed = signal(false);
+  protected readonly message = signal('');
+
+  protected readonly sums = computed(() => totals(this.history(), this.purchases()));
+  protected readonly run = computed(() => streak(this.history()));
+  protected readonly bonus = computed(() => multiplier(this.run()));
+  /** The card shown: the tapped portrait, else the equipped buddy. */
+  protected readonly card = computed(() => {
+    const id = this.selected() ?? this.equipped();
+    return {
+      buddy: BUDDIES.find((b) => b.id === id)!,
+      totals: this.owned().includes(id) ? buddyTotals(this.history(), id) : null,
+    };
+  });
+
+  constructor() {
+    void this.load();
+  }
+
+  protected async load(): Promise<void> {
+    this.failed.set(false);
+    try {
+      const { profile, owned } = await this.players.load(today());
+      this.history.set(await this.missions.history());
+      this.purchases.set(await this.players.purchases());
+      this.owned.set(owned);
+      this.equipped.set(profile.equippedBuddyId);
+      this.ready.set(true);
+    } catch (error) {
+      console.error(error);
+      this.failed.set(true);
+    }
+  }
+
+  /** Applies from the next mission: a started mission keeps the buddy it began with. */
+  protected async equip(buddyId: BuddyId): Promise<void> {
+    try {
+      await this.players.update({ equippedBuddyId: buddyId });
+      this.equipped.set(buddyId);
+      this.message.set('Saved. That buddy goes on your next mission.');
+    } catch (error) {
+      console.error(error);
+      this.message.set("Couldn't save. Try again.");
+    }
+  }
+}

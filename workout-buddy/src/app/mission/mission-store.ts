@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { db } from '../data/db';
-import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { Activity, BuddyId, LocalDate, Mission, SetRecord, Workout } from '../data/models';
 import { overdue, Placement } from '../data/schedule';
 import {
   activate,
@@ -92,6 +92,14 @@ export class MissionStore {
         await db.missions.toArray(),
       );
       await db.missions.bulkPut(missed as Mission[]);
+    });
+  }
+
+  /** The sets of every completed mission. */
+  completedSets(): Promise<SetRecord[]> {
+    return db.transaction('r', db.missions, db.sets, async () => {
+      const ids = await db.missions.where('status').equals('completed').primaryKeys();
+      return db.sets.where('missionId').anyOf(ids).toArray();
     });
   }
 

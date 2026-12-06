@@ -1,4 +1,4 @@
-import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { Activity, BuddyId, LocalDate, Mission, SetRecord, Workout } from '../data/models';
 import { Placement } from '../data/schedule';
 import {
   activate,
@@ -59,6 +59,15 @@ export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore
   /** Does nothing: the player's plan lives in the other stand-in. `overdue` has its own tests. */
   async resolveOverdue(): Promise<void> {
     this.check();
+  }
+
+  async completedSets(): Promise<SetRecord[]> {
+    this.check();
+    const { saved } = this;
+    return [
+      ...(saved?.mission.status === 'completed' ? saved.sets : []),
+      ...(saved?.earlierSets ?? []),
+    ];
   }
 
   async history(): Promise<Mission[]> {

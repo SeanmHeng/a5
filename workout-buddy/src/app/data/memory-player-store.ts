@@ -1,4 +1,4 @@
-import { LocalDate, Preset, Profile } from './models';
+import { LocalDate, Preset, Profile, Purchase } from './models';
 import { buildPlan, nextWeekStart } from './plan';
 import { PlanChoices, Player, PlayerStore, SetupChoices } from './player-store';
 
@@ -6,6 +6,7 @@ import { PlanChoices, Player, PlayerStore, SetupChoices } from './player-store';
 export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
   player?: Omit<Player, 'presets'>;
   presets: Preset[] = [];
+  purchasesMade: Purchase[] = [];
   failing = false;
 
   async isSetUp(): Promise<boolean> {
@@ -32,6 +33,10 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     player.exercises = built.exercises;
     player.laterPlan = { effectiveFrom: nextWeekStart(date), week: built.week };
     return (this.presets = built.presets);
+  }
+
+  async purchases(): Promise<Purchase[]> {
+    return this.purchasesMade;
   }
 
   async update(

@@ -1,6 +1,15 @@
 import { Injectable } from '@angular/core';
 import { db } from './db';
-import { BuddyId, Exercise, LocalDate, PlanVersion, Preset, Profile, Unit } from './models';
+import {
+  BuddyId,
+  Exercise,
+  LocalDate,
+  PlanVersion,
+  Preset,
+  Profile,
+  Purchase,
+  Unit,
+} from './models';
 import { buildPlan, DraftWeek, DraftWorkout, nextWeekStart } from './plan';
 
 export interface SetupChoices {
@@ -54,6 +63,10 @@ export class PlayerStore {
         return { profile, owned, exercises, presets, plan, laterPlan };
       },
     );
+  }
+
+  purchases(): Promise<Purchase[]> {
+    return db.purchases.toArray();
   }
 
   /** Saves settings. A buddy that isn't owned can't be equipped. */

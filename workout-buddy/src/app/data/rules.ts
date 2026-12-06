@@ -76,8 +76,8 @@ export function estimateOneRepMax(weight: number, reps: number): number | null {
   return (weight * (30 + reps)) / 30;
 }
 
-/** Estimates are in lb whatever unit the set was logged in, so switching units can't create a PR. */
-function estimateOf({ weight, unit, reps }: SetRecord): number | null {
+/** The set's estimate, or `null` when logged only. Estimates are in lb whatever unit the set was logged in, so switching units can't create a PR. */
+export function estimateOf({ weight, unit, reps }: SetRecord): number | null {
   return estimateOneRepMax(convert(weight, unit, 'lb'), reps);
 }
 
