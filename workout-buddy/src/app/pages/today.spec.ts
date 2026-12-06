@@ -145,6 +145,22 @@ describe('TodayPage', () => {
     expect(store.saved!.mission.workout.name).toBe('Climbing');
   });
 
+  it("shows a rest day when today's workout was moved to tomorrow", async () => {
+    store.earlier = [
+      {
+        id: 4,
+        scheduledDate: today(),
+        dueDate: addDays(today(), 1),
+        workout: planned(),
+        status: 'pending',
+      },
+    ];
+    await open();
+    expect(text()).toContain('Rest day');
+    expect(button()).toBeNull();
+    expect(text()).toContain('Next workout: Upper');
+  });
+
   it('swaps in another preset for today', async () => {
     players.presets.push({
       id: 2,

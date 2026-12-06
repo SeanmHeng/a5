@@ -9,6 +9,7 @@ import {
   Workout,
 } from '../data/models';
 import { MAX_REST_SECONDS, MIN_REST_SECONDS } from '../data/plan';
+import { Placement } from '../data/schedule';
 import { earnsPr, extraGold, extraPayout, missionGold, payout, streak } from '../data/rules';
 
 // Pure rules for a live mission. Each change returns `null` when it doesn't apply.
@@ -132,6 +133,31 @@ export function activate<T extends Omit<Mission, 'id'>>(mission: T, buddyId: Bud
 /** The not-yet-started mission for the workout scheduled on `date`. */
 export function pendingMission(date: LocalDate, workout: Workout): Omit<Mission, 'id'> {
   return { scheduledDate: date, dueDate: date, workout, status: 'pending' };
+}
+
+/**
+ * The missions to save to put each workout on its new day: the stored one with a new due date, or a
+ * new pending one for a template day not stored yet. Throws, so nothing is saved, if a workout has
+ * started, the day has passed, or two workouts would share a day.
+ */
+export function rescheduled(
+  missions: Mission[],
+  placements: Placement[],
+  today: LocalDate,
+): (Mission | Omit<Mission, 'id'>)[] {
+  const changed = placements.map(({ scheduledDate, workout, dueDate }) => {
+    const stored = missions.find((m) => m.scheduledDate === scheduledDate);
+    if ((stored && stored.status !== 'pending') || dueDate < today) {
+      throw new Error('That workout can no longer be moved');
+    }
+    return stored ? { ...stored, dueDate } : { ...pendingMission(scheduledDate, workout), dueDate };
+  });
+  const others = missions.filter(
+    (m) => !isExtra(m) && !changed.some((c) => c.scheduledDate === m.scheduledDate),
+  );
+  const days = [...others, ...changed].map((m) => m.dueDate);
+  if (new Set(days).size !== days.length) throw new Error('That day is already taken');
+  return changed;
 }
 
 /** A started extra mission: a workout, or with `activity` an activity. It counts toward `date`. */

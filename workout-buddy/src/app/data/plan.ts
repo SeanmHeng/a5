@@ -1,5 +1,6 @@
 import { addDays, startOfWeek, weekdayIndex } from './dates';
-import { Exercise, LocalDate, PlanDay, PlanVersion, Preset, Workout } from './models';
+import { Exercise, LocalDate, Mission, PlanDay, PlanVersion, Preset, Workout } from './models';
+import { dueOn } from './schedule';
 
 export const DEFAULT_REST_SECONDS = 90;
 export const MIN_REST_SECONDS = 15;
@@ -29,13 +30,21 @@ export function nextWeekStart(date: LocalDate): LocalDate {
   return addDays(startOfWeek(date), 7);
 }
 
-/** The first training day after `date`, within a week of it. `later` is a version not yet in force. */
-export function nextWorkout(week: PlanVersion['week'], date: LocalDate, later?: PlanVersion) {
+/**
+ * The first day after `date`, within a week of it, with a workout due. `later` is a version not yet
+ * in force, and `missions` can have moved workouts off their template days.
+ */
+export function nextWorkout(
+  week: PlanVersion['week'],
+  date: LocalDate,
+  later?: PlanVersion,
+  missions: Mission[] = [],
+) {
   for (let ahead = 1; ahead <= 7; ahead++) {
     const day = addDays(date, ahead);
     const split = later && day >= later.effectiveFrom ? later.week : week;
-    const workout = split[weekdayIndex(day)];
-    if (workout) return { date: day, name: workout.name };
+    const due = dueOn(day, split[weekdayIndex(day)], missions);
+    if (due) return { date: day, name: due.workout.name };
   }
   return undefined;
 }

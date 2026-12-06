@@ -8,13 +8,14 @@ import { Player, PlayerStore } from '../data/player-store';
 import { PresetLibrary } from '../setup/preset-library';
 import { filledPlanForm, planChoices, PresetForm, presetLabel } from '../setup/setup-form';
 import { DAY_NAMES, WeekPlanner } from '../setup/week-planner';
+import { ThisWeek } from './this-week';
 
 const list = new Intl.ListFormat('en-US');
 
 /** Edits the preset library and the weekly split. The split changes next Monday. */
 @Component({
   selector: 'app-planner-page',
-  imports: [DatePipe, PresetLibrary, ReactiveFormsModule, WeekPlanner],
+  imports: [DatePipe, PresetLibrary, ReactiveFormsModule, ThisWeek, WeekPlanner],
   templateUrl: './planner.html',
   styleUrl: './setup.scss',
 })

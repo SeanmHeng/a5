@@ -1,0 +1,55 @@
+<h2 id="this-week-title">This week</h2>
+
+@if (days(); as days) {
+  <p>Move a workout to an open day, or swap two. Only today and later days count.</p>
+  <ul class="this-week" aria-labelledby="this-week-title">
+    @for (day of days; track day.date) {
+      @let name = day.slot?.workout?.name;
+      <li>
+        <strong>{{ parseDate(day.date) | date: 'EEEE, MMM d' }}</strong>
+        @if (day.date === now()) {
+          (today)
+        }
+        <br />
+        @if (day.slot; as slot) {
+          {{ slot.workout.name }}
+          @if (slot.mission?.status === 'completed') {
+            (completed)
+          } @else if (slot.mission?.status === 'active') {
+            (in progress)
+          }
+          @if (slot.mission && slot.mission.scheduledDate !== day.date) {
+            (moved from {{ weekday(slot.mission.scheduledDate!) }})
+          }
+        } @else {
+          Rest day
+          @if (day.movedTo; as moved) {
+            ({{ moved.name }} moved to {{ weekday(moved.date) }})
+          }
+        }
+
+        @if (day.options.length) {
+          <div class="choice">
+            <select #pick [attr.aria-label]="'Move ' + name + ' on ' + weekday(day.date) + ' to'">
+              <option value="">Choose a day</option>
+              @for (option of day.options; track option.date) {
+                <option [value]="option.date">{{ label(option) }}</option>
+              }
+            </select>
+            <button type="button" [attr.aria-disabled]="busy()" (click)="apply(day, pick)">
+              Move
+            </button>
+          </div>
+        } @else if (day.locked) {
+          <p class="note">Can't move: {{ day.locked }}</p>
+        }
+      </li>
+    }
+  </ul>
+  <p role="status">{{ message() }}</p>
+} @else if (failed()) {
+  <p role="alert" class="error">Couldn't open this week.</p>
+  <button type="button" (click)="load()">Retry</button>
+} @else {
+  <p>Loading…</p>
+}

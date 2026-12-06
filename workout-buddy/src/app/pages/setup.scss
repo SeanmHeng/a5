@@ -77,3 +77,36 @@ button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: default;
 }
+
+.this-week {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.this-week li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #999;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.choice select {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.choice button {
+  width: auto;
+  margin: 0;
+}
+
+.note {
+  margin: 0.25rem 0 0;
+}

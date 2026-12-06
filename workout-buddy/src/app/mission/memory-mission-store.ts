@@ -1,10 +1,12 @@
 import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { Placement } from '../data/schedule';
 import {
   activate,
   Change,
   extraMission,
   missionToShow,
   pendingMission,
+  rescheduled,
   SavedSession,
 } from './mission-machine';
 import { MissionStore } from './mission-store';
@@ -31,7 +33,7 @@ export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore
     this.check();
     const active = this.active();
     if (active) return this.open(active);
-    const dated = this.all().find((m) => m.scheduledDate === date);
+    const dated = this.scheduledFor(date);
     if (dated) return this.open(activate(dated, buddyId));
     return planned ? this.add(activate(pendingMission(date, planned), buddyId)) : null;
   }
@@ -49,7 +51,7 @@ export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore
 
   async choose(date: LocalDate, workout: Workout): Promise<Mission> {
     this.check();
-    const dated = this.all().find((m) => m.scheduledDate === date);
+    const dated = this.scheduledFor(date);
     if (!dated) return this.add(pendingMission(date, workout)).mission;
     return dated.status === 'pending' ? this.open({ ...dated, workout }).mission : dated;
   }
@@ -74,6 +76,23 @@ export class MemoryMissionStore implements Pick<MissionStore, keyof MissionStore
     }
     const sets = newSet ? [...saved.sets, { ...newSet, id: saved.sets.length + 1 }] : saved.sets;
     return (this.saved = { ...saved, mission, sets });
+  }
+
+  async reschedule(placements: Placement[], today: LocalDate): Promise<void> {
+    this.check();
+    const changed = rescheduled(this.all(), placements, today);
+    const ids = new Set(changed.map((m) => ('id' in m ? m.id : -1)));
+    this.earlier = [...this.earlier.filter((m) => !ids.has(m.id))];
+    let next = Math.max(0, ...this.all().map((m) => m.id));
+    for (const m of changed) {
+      const mission = { ...m, id: 'id' in m ? m.id : ++next } as Mission;
+      if (this.saved?.mission.id === mission.id) this.saved = { ...this.saved, mission };
+      else this.earlier.push(mission);
+    }
+  }
+
+  private scheduledFor(date: LocalDate): Mission | undefined {
+    return this.all().find((m) => m.scheduledDate !== undefined && m.dueDate === date);
   }
 
   private all(): Mission[] {

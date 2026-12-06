@@ -3,6 +3,7 @@ import { buddyName } from '../data/buddies';
 import { today, weekdayIndex } from '../data/dates';
 import { Activity, BuddyId, LocalDate, Mission, Preset, Unit, Workout } from '../data/models';
 import { dayFor, nextWorkout } from '../data/plan';
+import { dueOn } from '../data/schedule';
 import { Player, PlayerStore } from '../data/player-store';
 import { multiplier, streak } from '../data/rules';
 import * as machine from './mission-machine';
@@ -34,7 +35,7 @@ export class MissionSession {
   private readonly history = signal<Mission[]>([]);
   /** Today's scheduled mission, once stored. */
   readonly scheduledMission = computed(() =>
-    this.history().find((m) => m.scheduledDate === this.day()),
+    this.history().find((m) => !machine.isExtra(m) && m.dueDate === this.day()),
   );
   readonly activeMission = computed(() => this.history().find((m) => m.status === 'active'));
   readonly completedToday = computed(() =>
@@ -157,7 +158,8 @@ export class MissionSession {
     const player = await this.players.load(date);
     const { profile, exercises, presets, plan, laterPlan } = player;
     const history = await this.store.history();
-    const planned = plan?.week[weekdayIndex(date)] ?? null;
+    // What is due today, which isn't the template's workout once that has been moved.
+    const planned = dueOn(date, plan?.week[weekdayIndex(date)] ?? null, history)?.workout ?? null;
     const session = await write(date, player, planned);
 
     this.day.set(date);
@@ -168,7 +170,7 @@ export class MissionSession {
     // As read before `write`: Today is still on screen while the page turns away from it.
     this.history.set(history);
     this.equipped.set(profile.equippedBuddyId);
-    this.upcoming.set(plan && nextWorkout(plan.week, date, laterPlan));
+    this.upcoming.set(plan && nextWorkout(plan.week, date, laterPlan, history));
     this.todays.set(planned);
     this.saved.set(session);
     this.settle(now);

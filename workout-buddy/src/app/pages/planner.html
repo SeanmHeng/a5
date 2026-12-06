@@ -1,5 +1,9 @@
 <h1>Planner</h1>
 
+<app-this-week />
+
+<h2>Recurring plan</h2>
+
 @if (draft(); as draft) {
   @let form = draft.form;
   @let presets = form.controls.presets;

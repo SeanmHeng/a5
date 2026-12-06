@@ -2,18 +2,27 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { addDays, today } from '../data/dates';
 import { MemoryPlayerStore, setUpPlayer } from '../data/memory-player-store';
 import { PlayerStore } from '../data/player-store';
+import { MemoryMissionStore } from '../mission/memory-mission-store';
+import { MissionStore } from '../mission/mission-store';
 import { PlannerPage } from './planner';
 
 describe('PlannerPage', () => {
   let fixture: ComponentFixture<PlannerPage>;
   let page: HTMLElement;
   let players: MemoryPlayerStore;
+  let missions: MemoryMissionStore;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 11, 9, 12)); // A Wednesday.
     players = setUpPlayer();
-    TestBed.configureTestingModule({ providers: [{ provide: PlayerStore, useValue: players }] });
+    missions = new MemoryMissionStore();
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: PlayerStore, useValue: players },
+        { provide: MissionStore, useValue: missions },
+      ],
+    });
     fixture = TestBed.createComponent(PlannerPage);
     page = fixture.nativeElement;
     await settle();
@@ -58,6 +67,52 @@ describe('PlannerPage', () => {
     expect(next.presets.map((p) => p.id)).toEqual([1]);
     const thisWeek = await players.load(addDays('2026-12-14', -1));
     expect(JSON.stringify(thisWeek.plan)).toBe(before);
+  });
+
+  describe('this week', () => {
+    const row = (name: string) =>
+      [...page.querySelectorAll<HTMLLIElement>('.this-week li')].find((li) =>
+        li.textContent!.trim().startsWith(name),
+      )!;
+
+    async function pick(name: string, label: string) {
+      const select = row(name).querySelector('select')!;
+      select.value = [...select.options].find((o) => o.text.startsWith(label))!.value;
+      row(name).querySelector('button')!.click();
+      await settle();
+    }
+
+    it('moves today’s workout to an open day and marks both days', async () => {
+      const week = [...players.player!.plan!.week];
+      week[5] = null; // Saturday is open.
+      players.player!.plan = { effectiveFrom: '2000-01-01', week };
+      fixture = TestBed.createComponent(PlannerPage);
+      page = fixture.nativeElement;
+      await settle();
+      await pick('Wednesday', 'Saturday');
+      expect(text()).toContain('Moved Upper to Saturday.');
+      expect(row('Wednesday').textContent).toContain('Rest day');
+      expect(row('Wednesday').textContent).toContain('Upper moved to Saturday');
+      expect(row('Saturday').textContent).toContain('moved from Wednesday');
+      expect(missions.saved?.mission ?? missions.earlier[0]).toMatchObject({
+        scheduledDate: '2026-12-09',
+        dueDate: '2026-12-12',
+        status: 'pending',
+      });
+    });
+
+    it('swaps two workouts, and past days can not move', async () => {
+      expect(row('Monday').textContent).toContain("Can't move: This day has passed.");
+      await pick('Wednesday', 'Thursday');
+      expect(text()).toContain('Swapped Upper and Upper.');
+      const due = [...missions.earlier, ...(missions.saved ? [missions.saved.mission] : [])]
+        .map((m) => [m.scheduledDate, m.dueDate])
+        .sort();
+      expect(due).toEqual([
+        ['2026-12-09', '2026-12-10'],
+        ['2026-12-10', '2026-12-09'],
+      ]);
+    });
   });
 
   it('refuses to remove a preset in use and names its days', async () => {

@@ -1,12 +1,14 @@
 import { Injectable } from '@angular/core';
 import { db } from '../data/db';
 import { Activity, BuddyId, LocalDate, Mission, Workout } from '../data/models';
+import { Placement } from '../data/schedule';
 import {
   activate,
   Change,
   extraMission,
   missionToShow,
   pendingMission,
+  rescheduled,
   SavedSession,
 } from './mission-machine';
 
@@ -70,6 +72,14 @@ export class MissionStore {
     });
   }
 
+  /** Moves or swaps workouts: see `rescheduled`. All of it is saved, or none of it. */
+  reschedule(placements: Placement[], today: LocalDate): Promise<void> {
+    return db.transaction('rw', db.missions, async () => {
+      const changed = rescheduled(await db.missions.toArray(), placements, today);
+      await db.missions.bulkPut(changed as Mission[]);
+    });
+  }
+
   /** Every stored mission. */
   history(): Promise<Mission[]> {
     return db.missions.toArray();
@@ -101,8 +111,13 @@ export class MissionStore {
     return (await db.missions.where('status').equals('active').first())?.id;
   }
 
+  /** The scheduled mission due on `date`, which may have been moved there. */
   private scheduledFor(date: LocalDate): Promise<Mission | undefined> {
-    return db.missions.where('scheduledDate').equals(date).first();
+    return db.missions
+      .where('dueDate')
+      .equals(date)
+      .filter((m) => m.scheduledDate !== undefined)
+      .first();
   }
 
   private async read(missionId: number): Promise<SavedSession> {
