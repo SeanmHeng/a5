@@ -26,6 +26,9 @@ import { convert, display } from '../data/units';
 import { MAX_REST_SECONDS, MIN_REST_SECONDS } from '../data/plan';
 import { validDuration } from '../mission/mission-machine';
 import { MissionSession } from '../mission/mission-session';
+import { MissionStore } from '../mission/mission-store';
+import { levelProgress } from '../data/rules';
+import { buddyTotals } from '../data/stats';
 import { positiveWholeNumber } from '../setup/setup-form';
 import { ARMS, Arm, SHAPES } from './console-shapes';
 
@@ -105,6 +108,9 @@ export class MissionPage {
     const phase = this.session.phase();
     return phase === 'lifting' ? 'lift' : phase === 'resting' ? 'seated' : 'idle';
   });
+  /** Read out by screen readers. Cleared first, so the same message twice is still announced. */
+  protected readonly announcement = signal('');
+  private readonly missions = inject(MissionStore);
   /** Whether the lantern was bought. It only decorates the rest, so a failed read just hides it. */
   protected readonly lantern = signal(false);
   protected readonly listOpen = signal(false);
@@ -139,6 +145,9 @@ export class MissionPage {
   protected async load(): Promise<void> {
     if (await this.attempt('load', () => this.session.load(Date.now(), this.requested))) {
       this.ready.set(true);
+      if (this.session.loaded() && !this.session.award() && !this.session.sets().length) {
+        this.announce('Mission started');
+      }
       this.tick();
       this.prefill();
       this.busy.set(false);
@@ -161,6 +170,7 @@ export class MissionPage {
     const { reps, weight } = this.form.getRawValue();
     this.showErrors.set(false);
     if (await this.attempt('set', () => this.session.logSet(reps!, weight!))) {
+      this.announce(`Set logged, rest ${this.session.rest().seconds} seconds`);
       this.tick();
       this.prefill();
       this.releaseAfterGuard();
@@ -196,6 +206,7 @@ export class MissionPage {
     if (this.busy()) return;
     if (await this.attempt('end', () => this.session.finish())) {
       this.confirming.set(false);
+      void this.announceReward();
       this.releaseAfterGuard();
     }
   }
@@ -316,7 +327,10 @@ export class MissionPage {
       await this.session.enterActivity(entered);
       await this.session.finish();
     };
-    if (await this.attempt('end', save)) this.releaseAfterGuard();
+    if (await this.attempt('end', save)) {
+      void this.announceReward();
+      this.releaseAfterGuard();
+    }
   }
 
   protected async endSession(): Promise<void> {
@@ -358,7 +372,29 @@ export class MissionPage {
   }
 
   private tick(): void {
+    const resting = this.session.loaded() && this.session.phase() === 'resting';
     this.now.set(Date.now());
     this.session.tick(this.now());
+    if (resting && this.session.phase() === 'ready') this.announce('Rest over, ready for next set');
+  }
+
+  private announce(message: string): void {
+    this.announcement.set('');
+    setTimeout(() => this.announcement.set(message), 100);
+  }
+
+  /** The reward, and a level-up if this mission's XP crossed one. */
+  private async announceReward(): Promise<void> {
+    const award = this.session.award();
+    if (!award) return;
+    const buddy = this.session.buddyName();
+    let message = `Mission complete. ${buddy} earned ${award.xp} XP and ${award.gold} gold.`;
+    const history = await this.missions.history().catch(() => null);
+    if (history) {
+      const { xp, level } = buddyTotals(history, this.session.mission().buddyId!);
+      if (level > levelProgress(xp - award.xp).level)
+        message += ` ${buddy} reached level ${level}.`;
+    }
+    this.announce(message);
   }
 }

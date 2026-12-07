@@ -103,6 +103,7 @@ import { MissionSession } from '../mission/mission-session';
           />
           Every rest lasts 10 seconds
         </label>
+        <button type="button" (click)="giveGold()">Add 50 gold</button>
       </section>
     </app-paper-card>
     <div role="status">
@@ -152,6 +153,16 @@ export class ProfilePage {
     this.message.set(
       date ? `Saved. The app now thinks it is ${date}.` : 'Saved. Using the real date.',
     );
+  }
+
+  protected async giveGold(): Promise<void> {
+    try {
+      await this.players.grantTestGold(Date.now());
+      this.message.set('Saved. 50 gold added for testing.');
+    } catch (error) {
+      console.error(error);
+      this.message.set("Couldn't save. Try again.");
+    }
   }
 
   protected shortChanged(on: boolean): void {

@@ -64,3 +64,16 @@ a {
 .error {
   color: #a40000;
 }
+
+@media (min-width: 48rem) {
+  :host {
+    display: grid;
+    grid-template-columns: 14rem 1fr;
+    gap: 0 2rem;
+    align-items: start;
+  }
+
+  :host > :not(.side, .plan) {
+    grid-column: 1 / -1;
+  }
+}

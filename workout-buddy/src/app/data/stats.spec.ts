@@ -29,6 +29,11 @@ describe('stats', () => {
     });
   });
 
+  it('adds the testing grant to gold on hand, not to lifetime gold', () => {
+    const grant = { itemId: 'test-gold-1' as const, cost: -50, purchasedAt: 1 };
+    expect(totals(missions, [grant])).toMatchObject({ lifetimeGold: 35, gold: 85 });
+  });
+
   it('gives each buddy only the missions it started: 115 XP is level 2 with 15 toward 3', () => {
     expect(buddyTotals(missions, 'buddy-1')).toEqual({
       xp: 115,

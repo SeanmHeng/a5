@@ -3,7 +3,8 @@ export type LocalDate = string;
 
 export type Unit = 'lb' | 'kg';
 export type BuddyId = 'buddy-1' | 'buddy-2';
-export type ItemId = 'lantern' | BuddyId;
+/** `test-gold-…` is the Profile testing aid: a purchase with a negative cost. */
+export type ItemId = 'lantern' | BuddyId | `test-gold-${number}`;
 
 export interface Measurement {
   value: number;

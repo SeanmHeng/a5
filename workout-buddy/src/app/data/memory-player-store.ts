@@ -48,6 +48,11 @@ export class MemoryPlayerStore implements Pick<PlayerStore, keyof PlayerStore> {
     if (item !== 'lantern') this.player!.owned.push(item);
   }
 
+  async grantTestGold(now: number): Promise<void> {
+    this.purchasesMade.push({ itemId: `test-gold-${now}`, cost: -50, purchasedAt: now });
+    this.gold += 50;
+  }
+
   async purchases(): Promise<Purchase[]> {
     return this.purchasesMade;
   }

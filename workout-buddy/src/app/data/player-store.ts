@@ -85,6 +85,11 @@ export class PlayerStore {
     });
   }
 
+  /** Testing aid: 50 gold. Stored as a negative purchase, so gold stays derived from records. */
+  async grantTestGold(now: number): Promise<void> {
+    await db.purchases.add({ itemId: `test-gold-${now}`, cost: -50, purchasedAt: now });
+  }
+
   /** Saves settings. A buddy that isn't owned can't be equipped. */
   update(
     changes: Partial<Pick<Profile, 'unit' | 'equippedBuddyId' | 'bodyWeight'>>,

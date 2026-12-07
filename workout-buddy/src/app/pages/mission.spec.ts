@@ -97,6 +97,22 @@ describe('MissionPage', () => {
     expect(button().textContent?.trim()).toBe('Start set');
   });
 
+  it('announces the start, a logged set, the end of rest and the reward', async () => {
+    const said = () => page.querySelector('[aria-live="polite"]')?.textContent?.trim();
+    await wait(100);
+    expect(said()).toBe('Mission started');
+    await press();
+    enter('8', '75');
+    await press();
+    expect(said()).toBe('Set logged, rest 180 seconds');
+    await wait(180_000);
+    expect(said()).toBe('Rest over, ready for next set');
+    await tap('Finish early');
+    await tap('Finish mission');
+    await wait(100);
+    expect(said()).toBe('Mission complete. Buddy 1 earned 55 XP and 2 gold.');
+  });
+
   it('logs one set and keeps resting after a double tap', async () => {
     await press();
     enter('8', '75');

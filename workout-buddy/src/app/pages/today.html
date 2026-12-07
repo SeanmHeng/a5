@@ -12,166 +12,176 @@
     <p role="status">It's a new day. Here is today's plan.</p>
   }
 
-  <div class="buddy">
-    <app-buddy-sprite [buddy]="session.equippedBuddy()" />
-    <p>{{ buddyName() }}</p>
+  <!-- Wide screens: the buddy on the left, the plan on the right. -->
+  <div class="side">
+    <div class="buddy">
+      <app-buddy-sprite [buddy]="session.equippedBuddy()" />
+      <p>{{ buddyName() }}</p>
+    </div>
+
+    <p><a routerLink="/profile">Profile</a></p>
+
+    <dl>
+      <div stickyNote="yellow" [tilt]="-1">
+        <dt>Streak</dt>
+        <dd class="streak">{{ session.streak() }}</dd>
+      </div>
+      <div stickyNote="green" [tilt]="1.5">
+        <dt>Multiplier</dt>
+        <dd class="multiplier">{{ session.multiplier() | number: '1.1-1' }}×</dd>
+      </div>
+    </dl>
   </div>
 
-  <p><a routerLink="/profile">Profile</a></p>
-
-  <dl>
-    <div stickyNote="yellow" [tilt]="-1">
-      <dt>Streak</dt>
-      <dd class="streak">{{ session.streak() }}</dd>
-    </div>
-    <div stickyNote="green" [tilt]="1.5">
-      <dt>Multiplier</dt>
-      <dd class="multiplier">{{ session.multiplier() | number: '1.1-1' }}×</dd>
-    </div>
-  </dl>
-
-  @if (session.activeMission(); as active) {
-    <p><strong>Mission in progress:</strong> {{ active.workout.name }}</p>
-    <a routerLink="/mission">Resume mission</a>
-  }
-  @if (failed() === 'start') {
-    <p stickyNote="pink" role="alert">Couldn't start your mission. Try again.</p>
-  }
-
-  <app-paper-card kind="panel" [class.flip]="!workout()">
-    @if (workout(); as workout) {
-      <h2>{{ workout.name }}</h2>
-      <ul>
-        @for (exercise of workout.exercises; track exercise.exerciseId) {
-          <li>
-            {{ session.exerciseNameFor(exercise.exerciseId) }}: {{ exercise.sets }}
-            {{ exercise.sets === 1 ? 'set' : 'sets' }}
-          </li>
-        }
-      </ul>
-
-      @if (session.scheduledMission()?.status === 'completed') {
-        <p><strong stampBadge>Mission complete</strong></p>
-      } @else if (!started()) {
-        @if (!session.activeMission()) {
-          <button type="button" class="scheduled" [attr.aria-disabled]="busy()" (click)="embark()">
-            {{ failed() === 'start' ? 'Retry' : 'Embark on mission' }}
-          </button>
-        }
-        @if (otherPresets().length) {
-          <details #menu class="swap">
-            <summary>Choose different workout</summary>
-            <p>For today only. Your weekly plan stays the same.</p>
-            <ul class="choices">
-              @for (preset of otherPresets(); track preset.id) {
-                <li>
-                  <button
-                    type="button"
-                    [attr.aria-disabled]="busy()"
-                    (click)="choose(preset, menu)"
-                  >
-                    {{ preset.name }}
-                  </button>
-                </li>
-              }
-            </ul>
-          </details>
-        }
-        @if (failed() === 'choose') {
-          <p stickyNote="pink" role="alert">Couldn't change today's workout. Try again.</p>
-        }
-      }
-    } @else {
-      <h2>Rest day</h2>
-      @if (nextDay(); as next) {
-        <p stickyNote="blue">
-          Next workout: {{ next.name }} on {{ next.date | date: 'EEEE, MMMM d' }}.
-        </p>
-      }
+  <div class="plan">
+    @if (session.activeMission(); as active) {
+      <p><strong>Mission in progress:</strong> {{ active.workout.name }}</p>
+      <a routerLink="/mission">Resume mission</a>
     }
-  </app-paper-card>
+    @if (failed() === 'start') {
+      <p stickyNote="pink" role="alert">Couldn't start your mission. Try again.</p>
+    }
 
-  <details class="add">
-    <summary>Add mission</summary>
-    @if (session.activeMission()) {
-      <p>Finish or end your current mission first.</p>
-    } @else {
-      <p>An extra mission pays 25 XP and 5 gold, and leaves your streak as it is.</p>
-      <ul class="choices">
-        @for (preset of session.presets(); track preset.id) {
-          <li>
-            <span>{{ preset.name }}</span>
+    <app-paper-card kind="panel" [class.flip]="!workout()">
+      @if (workout(); as workout) {
+        <h2>{{ workout.name }}</h2>
+        <ul>
+          @for (exercise of workout.exercises; track exercise.exerciseId) {
+            <li>
+              {{ session.exerciseNameFor(exercise.exerciseId) }}: {{ exercise.sets }}
+              {{ exercise.sets === 1 ? 'set' : 'sets' }}
+            </li>
+          }
+        </ul>
+
+        @if (session.scheduledMission()?.status === 'completed') {
+          <p><strong stampBadge>Mission complete</strong></p>
+        } @else if (!started()) {
+          @if (!session.activeMission()) {
             <button
               type="button"
-              [attr.aria-label]="'Embark on mission: ' + preset.name"
+              class="scheduled"
               [attr.aria-disabled]="busy()"
-              (click)="embarkWorkout(preset)"
+              (click)="embark()"
             >
-              Embark on mission
+              {{ failed() === 'start' ? 'Retry' : 'Embark on mission' }}
             </button>
-          </li>
+          }
+          @if (otherPresets().length) {
+            <details #menu class="swap">
+              <summary>Choose different workout</summary>
+              <p>For today only. Your weekly plan stays the same.</p>
+              <ul class="choices">
+                @for (preset of otherPresets(); track preset.id) {
+                  <li>
+                    <button
+                      type="button"
+                      [attr.aria-disabled]="busy()"
+                      (click)="choose(preset, menu)"
+                    >
+                      {{ preset.name }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </details>
+          }
+          @if (failed() === 'choose') {
+            <p stickyNote="pink" role="alert">Couldn't change today's workout. Try again.</p>
+          }
         }
-        @for (name of activities; track name) {
-          <li>
-            <span>{{ name }}</span>
-            <button
-              type="button"
-              [attr.aria-label]="'Embark on mission: ' + name"
-              [attr.aria-disabled]="busy()"
-              (click)="embarkActivity(name)"
-            >
-              Embark on mission
-            </button>
-          </li>
-        }
-        <li>
-          <label for="other">Other activity</label>
-          <input
-            id="other"
-            [formControl]="otherName"
-            maxlength="40"
-            [attr.aria-invalid]="unnamed()"
-            aria-describedby="other-error"
-            (keydown.enter)="embarkOther()"
-          />
-          <p id="other-error" class="error">
-            @if (unnamed()) {
-              Name your activity.
-            }
+      } @else {
+        <h2>Rest day</h2>
+        @if (nextDay(); as next) {
+          <p stickyNote="blue">
+            Next workout: {{ next.name }} on {{ next.date | date: 'EEEE, MMMM d' }}.
           </p>
-          <button
-            type="button"
-            aria-label="Embark on mission: other activity"
-            [attr.aria-disabled]="busy()"
-            (click)="embarkOther()"
-          >
-            Embark on mission
-          </button>
-        </li>
+        }
+      }
+    </app-paper-card>
+
+    <details class="add">
+      <summary>Add mission</summary>
+      @if (session.activeMission()) {
+        <p>Finish or end your current mission first.</p>
+      } @else {
+        <p>An extra mission pays 25 XP and 5 gold, and leaves your streak as it is.</p>
+        <ul class="choices">
+          @for (preset of session.presets(); track preset.id) {
+            <li>
+              <span>{{ preset.name }}</span>
+              <button
+                type="button"
+                [attr.aria-label]="'Embark on mission: ' + preset.name"
+                [attr.aria-disabled]="busy()"
+                (click)="embarkWorkout(preset)"
+              >
+                Embark on mission
+              </button>
+            </li>
+          }
+          @for (name of activities; track name) {
+            <li>
+              <span>{{ name }}</span>
+              <button
+                type="button"
+                [attr.aria-label]="'Embark on mission: ' + name"
+                [attr.aria-disabled]="busy()"
+                (click)="embarkActivity(name)"
+              >
+                Embark on mission
+              </button>
+            </li>
+          }
+          <li>
+            <label for="other">Other activity</label>
+            <input
+              id="other"
+              [formControl]="otherName"
+              maxlength="40"
+              [attr.aria-invalid]="unnamed()"
+              aria-describedby="other-error"
+              (keydown.enter)="embarkOther()"
+            />
+            <p id="other-error" class="error">
+              @if (unnamed()) {
+                Name your activity.
+              }
+            </p>
+            <button
+              type="button"
+              aria-label="Embark on mission: other activity"
+              [attr.aria-disabled]="busy()"
+              (click)="embarkOther()"
+            >
+              Embark on mission
+            </button>
+          </li>
+        </ul>
+      }
+    </details>
+
+    @if (session.completedToday().length) {
+      <h2>Completed today</h2>
+      <ul class="done">
+        @for (mission of session.completedToday(); track mission.id) {
+          <li>
+            <span stampBadge>Done</span>
+            {{ mission.workout.name }}
+            @if (isExtra(mission)) {
+              (extra)
+            }
+            @if (mission.dueDate !== session.date()) {
+              (counts for {{ parseDate(mission.dueDate) | date: 'EEEE, MMMM d' }})
+            }
+            <a
+              [routerLink]="['/mission', mission.id]"
+              [attr.aria-label]="'View result: ' + mission.workout.name"
+              >View result</a
+            >
+          </li>
+        }
       </ul>
     }
-  </details>
-
-  @if (session.completedToday().length) {
-    <h2>Completed today</h2>
-    <ul class="done">
-      @for (mission of session.completedToday(); track mission.id) {
-        <li>
-          <span stampBadge>Done</span>
-          {{ mission.workout.name }}
-          @if (isExtra(mission)) {
-            (extra)
-          }
-          @if (mission.dueDate !== session.date()) {
-            (counts for {{ parseDate(mission.dueDate) | date: 'EEEE, MMMM d' }})
-          }
-          <a
-            [routerLink]="['/mission', mission.id]"
-            [attr.aria-label]="'View result: ' + mission.workout.name"
-            >View result</a
-          >
-        </li>
-      }
-    </ul>
-  }
+  </div>
 }

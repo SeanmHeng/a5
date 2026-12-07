@@ -1,4 +1,5 @@
 <h1>Mission</h1>
+<p class="visually-hidden" aria-live="polite">{{ announcement() }}</p>
 
 @if (!ready()) {
   @if (failed()) {
@@ -275,133 +276,138 @@
     </form>
   </div>
 
-  @if (switching(); as target) {
-    <div #warning stickyNote [tilt]="0" role="group" tabindex="-1" aria-labelledby="warning-text">
-      <p id="warning-text">
-        You haven’t finished your sets for {{ session.exerciseName() }} ({{
-          session.setNumber() - 1
-        }}
-        of {{ session.plannedSets() }}). Switch anyway?
-      </p>
-      <button
-        type="button"
-        [attr.aria-disabled]="busy()"
-        (click)="switchTo(target.index, target.opener)"
-      >
-        Switch
-      </button>
-      <button type="button" (click)="stay(target.opener)">Stay</button>
-    </div>
-  }
-
-  @if (confirming()) {
-    @let gold = session.expectedGold();
-    <div
-      #confirmation
-      stickyNote
-      [tilt]="0"
-      role="group"
-      tabindex="-1"
-      aria-labelledby="confirm-text"
-    >
-      <p id="confirm-text">
-        You've logged {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets.
-        Finishing now pays {{ gold.completionGold + gold.prBonus }} gold (completion
-        {{ gold.completionGold }}, PR bonus {{ gold.prBonus }}). Finish the mission now?
-      </p>
-      <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
-        {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
-      </button>
-      <button type="button" (click)="confirming.set(false); start.focus()">Keep training</button>
-    </div>
-  }
-
-  @if (award) {
-    <section
-      #result
-      class="result"
-      stickyNote
-      [tilt]="-1"
-      tabindex="-1"
-      aria-labelledby="result-title"
-    >
-      <h2 id="result-title">Result</h2>
-      <p>
-        {{ session.buddyName() }} earned {{ award.xp }} XP{{
-          award.multiplier ? ' at ' + award.multiplier.toFixed(1) + '×' : ''
-        }}.
-      </p>
-      @if (activity) {
-        <p>
-          Duration: {{ activity.minutes }} min.
-          @if (activity.distance !== null) {
-            Distance: {{ activity.distance }} {{ activity.distanceUnit }}.
-          }
+  <!-- Wide screens: these cards sit beside the console. -->
+  <div class="side">
+    @if (switching(); as target) {
+      <div #warning stickyNote [tilt]="0" role="group" tabindex="-1" aria-labelledby="warning-text">
+        <p id="warning-text">
+          You haven’t finished your sets for {{ session.exerciseName() }} ({{
+            session.setNumber() - 1
+          }}
+          of {{ session.plannedSets() }}). Switch anyway?
         </p>
-      } @else {
-        <p>{{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.</p>
-      }
-      @if (award.breakdown; as gold) {
-        <dl class="gold">
-          @if (gold.percent !== undefined) {
-            <dt>Completion</dt>
-            <dd>{{ gold.percent }}%</dd>
+        <button
+          type="button"
+          [attr.aria-disabled]="busy()"
+          (click)="switchTo(target.index, target.opener)"
+        >
+          Switch
+        </button>
+        <button type="button" (click)="stay(target.opener)">Stay</button>
+      </div>
+    }
+
+    @if (confirming()) {
+      @let gold = session.expectedGold();
+      <div
+        #confirmation
+        stickyNote
+        [tilt]="0"
+        role="group"
+        tabindex="-1"
+        aria-labelledby="confirm-text"
+      >
+        <p id="confirm-text">
+          You've logged {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned
+          sets. Finishing now pays {{ gold.completionGold + gold.prBonus }} gold (completion
+          {{ gold.completionGold }}, PR bonus {{ gold.prBonus }}). Finish the mission now?
+        </p>
+        <button type="button" [attr.aria-disabled]="busy()" (click)="finish()">
+          {{ failed() === 'end' ? 'Retry' : 'Finish mission' }}
+        </button>
+        <button type="button" (click)="confirming.set(false); start.focus()">Keep training</button>
+      </div>
+    }
+
+    @if (award) {
+      <section
+        #result
+        class="result"
+        stickyNote
+        [tilt]="-1"
+        tabindex="-1"
+        aria-labelledby="result-title"
+      >
+        <h2 id="result-title">Result</h2>
+        <p>
+          {{ session.buddyName() }} earned {{ award.xp }} XP{{
+            award.multiplier ? ' at ' + award.multiplier.toFixed(1) + '×' : ''
+          }}.
+        </p>
+        @if (activity) {
+          <p>
+            Duration: {{ activity.minutes }} min.
+            @if (activity.distance !== null) {
+              Distance: {{ activity.distance }} {{ activity.distanceUnit }}.
+            }
+          </p>
+        } @else {
+          <p>
+            {{ session.countedSets() }} of {{ session.totalPlannedSets() }} planned sets logged.
+          </p>
+        }
+        @if (award.breakdown; as gold) {
+          <dl class="gold">
+            @if (gold.percent !== undefined) {
+              <dt>Completion</dt>
+              <dd>{{ gold.percent }}%</dd>
+            }
+            <dt>{{ session.extra() ? 'Extra mission gold' : 'Completion gold' }}</dt>
+            <dd>{{ gold.completionGold }}</dd>
+            <dt>PR bonus</dt>
+            <dd>{{ gold.prBonus }}</dd>
+            <dt>Total gold</dt>
+            <dd>{{ award.gold }}</dd>
+          </dl>
+          @if (gold.prBonus) {
+            <p><strong stampBadge>New PR</strong></p>
           }
-          <dt>{{ session.extra() ? 'Extra mission gold' : 'Completion gold' }}</dt>
-          <dd>{{ gold.completionGold }}</dd>
-          <dt>PR bonus</dt>
-          <dd>{{ gold.prBonus }}</dd>
-          <dt>Total gold</dt>
-          <dd>{{ award.gold }}</dd>
-        </dl>
-        @if (gold.prBonus) {
-          <p><strong stampBadge>New PR</strong></p>
+        } @else {
+          <p>You earned {{ award.gold }} gold.</p>
         }
-      } @else {
-        <p>You earned {{ award.gold }} gold.</p>
-      }
-      @if (!activity) {
-        <a routerLink="/record">View Strength Record</a>
-      }
-      <a routerLink="/today">Back to Today</a>
-    </section>
-  }
+        @if (!activity) {
+          <a routerLink="/record">View Strength Record</a>
+        }
+        <a routerLink="/today">Back to Today</a>
+      </section>
+    }
 
-  @if (sets && listOpen()) {
-    <app-paper-card id="exercise-list" kind="index">
-      <h2 id="exercises-title">Exercises</h2>
-      <ul class="exercises" aria-labelledby="exercises-title">
-        @for (exercise of session.exercises(); track exercise.index) {
-          <li>
-            <button
-              #choice
-              type="button"
-              [attr.aria-current]="exercise.current"
-              [attr.aria-disabled]="!can('left')"
-              (click)="choose(exercise.index, choice)"
-            >
-              {{ exercise.name }}: {{ exercise.logged }} of {{ exercise.planned }} sets
-              @if (exercise.current) {
-                (current)
-              }
-            </button>
-          </li>
-        }
-      </ul>
-    </app-paper-card>
-  }
+    @if (sets && listOpen()) {
+      <app-paper-card id="exercise-list" kind="index">
+        <h2 id="exercises-title">Exercises</h2>
+        <ul class="exercises" aria-labelledby="exercises-title">
+          @for (exercise of session.exercises(); track exercise.index) {
+            <li>
+              <button
+                #choice
+                type="button"
+                [attr.aria-current]="exercise.current"
+                [attr.aria-disabled]="!can('left')"
+                (click)="choose(exercise.index, choice)"
+              >
+                {{ exercise.name }}: {{ exercise.logged }} of {{ exercise.planned }} sets
+                @if (exercise.current) {
+                  (current)
+                }
+              </button>
+            </li>
+          }
+        </ul>
+      </app-paper-card>
+    }
 
-  @if (session.sets().length) {
-    <app-paper-card kind="index" [tilt]="2">
-      <h2>Logged sets</h2>
-      <ol>
-        @for (set of session.sets(); track set.id) {
-          <li>
-            {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
-            {{ set.unit }}
-          </li>
-        }
-      </ol>
-    </app-paper-card>
-  }
+    @if (session.sets().length) {
+      <app-paper-card kind="index" [tilt]="2">
+        <h2>Logged sets</h2>
+        <ol>
+          @for (set of session.sets(); track set.id) {
+            <li>
+              {{ session.exerciseNameFor(set.exerciseId) }}: {{ set.reps }} reps at {{ set.weight }}
+              {{ set.unit }}
+            </li>
+          }
+        </ol>
+      </app-paper-card>
+    }
+  </div>
 }

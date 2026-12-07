@@ -79,6 +79,25 @@ import { MissionStore } from '../mission/mission-store';
       margin: 0;
       font-weight: bold;
     }
+
+    /* Labels break between words only, so the figures can't squeeze them. */
+    dt {
+      overflow-wrap: normal;
+    }
+
+    /* Wide screens: the cards in two columns. */
+    @media (min-width: 48rem) {
+      :host {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0 1.5rem;
+        align-items: start;
+      }
+
+      :host > :not(app-paper-card) {
+        grid-column: 1 / -1;
+      }
+    }
   `,
 })
 export class StrengthRecordPage {
